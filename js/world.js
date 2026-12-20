@@ -182,6 +182,18 @@ export class World {
       for (let i = s0 - 1; i <= s0 + 5; i++) rail(i, kb + 1);
       for (let k = ka; k <= kb; k++) rail(s0 - 1, k);
     }
+    // stairs to the attic: on the second floor, under the ridge (where the roof is tallest), rising toward +x;
+    // the ceiling slab is open above them, with a railing around the hole in the attic floor
+    {
+      const s0 = i0 + 6, ka = k0 + 6, kb = k0 + 8;
+      for (let s = 0; s < 6; s++) for (let k = ka; k <= kb; k++) {
+        for (let j = 8; j <= s + 8; j++) this.set(s0 + s, j, k, j === s + 8 ? MAT.WOOD : MAT.CONCRETE, j === s + 8 ? 0xa77a48 : 0xb9b5ad);
+        this.set(s0 + s, 14, k, MAT.EMPTY);
+      }
+      const rail = (i, k) => { this.set(i, 15, k, MAT.WOOD, 0x8a5a32); if ((i + k) % 2 === 0) this.set(i, 16, k, MAT.WOOD, 0x8a5a32); };
+      for (let i = s0 - 1; i <= s0 + 5; i++) { rail(i, ka - 1); rail(i, kb + 1); }
+      for (let k = ka; k <= kb; k++) rail(s0 - 1, k);
+    }
     // balcony: wood floor sticking out of front at j=7, metal railing
     for (let i = i0 + 8; i <= i0 + 18; i++) for (let k = k1 + 1; k <= k1 + 3; k++) this.set(i, 7, k, MAT.WOOD, 0xa77a48);
     for (let i = i0 + 8; i <= i0 + 18; i++) { this.set(i, 8, k1 + 3, MAT.METAL, 0x3c4450); if (i % 2 === 0) this.set(i, 9, k1 + 3, MAT.METAL, 0x3c4450); }
@@ -199,6 +211,8 @@ export class World {
       // gable walls (plaster) fill triangle at both ends
       for (let k = kb + 2; k <= kf - 2; k++) { this.set(i0, j, k, MAT.PLASTER, peach); this.set(i1, j, k, MAT.PLASTER, peach); }
     }
+    // small attic windows in both gables (light for the attic)
+    for (let j = 16; j <= 17; j++) for (let k = k0 + 7; k <= k0 + 8; k++) { this.set(i0, j, k, MAT.GLASS); this.set(i1, j, k, MAT.GLASS); }
     // chimney
     for (let j = 15; j <= 22; j++) { this.set(i0 + 4, j, k0 + 4, MAT.BRICK); this.set(i0 + 5, j, k0 + 4, MAT.BRICK); }
     // ---- garage (left of the house): brick walls, metal roll door, flat concrete roof
