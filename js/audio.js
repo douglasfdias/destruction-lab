@@ -26,7 +26,15 @@ export class Audio {
     this.comp.ratio.value = 5;
     this.comp.attack.value = 0.003;
     this.comp.release.value = 0.25;
-    this.master.connect(this.comp).connect(c.destination);
+    // phone speakers can't play the deep sub: cut it so it doesn't eat headroom
+    this.hp = c.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 50; this.hp.Q.value = 0.7;
+    // brick-wall limiter at the very end: big blasts used to clip hard, and some Android phones mute the
+    // speaker for a few seconds to protect it when they get loud saturated bass (the sound "disappeared")
+    this.limiter = c.createDynamicsCompressor();
+    this.limiter.threshold.value = -6; this.limiter.knee.value = 0; this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.001; this.limiter.release.value = 0.12;
+    this.outGain = c.createGain(); this.outGain.gain.value = 0.92;
+    this.master.connect(this.hp).connect(this.comp).connect(this.limiter).connect(this.outGain).connect(c.destination);
     // reverb send (generated outdoor-ish impulse response)
     this.reverb = c.createConvolver();
     this.reverb.buffer = this._impulse(2.2, 2.8);
@@ -49,7 +57,12 @@ export class Audio {
     this.ready = true;
   }
 
-  resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
+  resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
+  // called every frame: if the system paused the audio (a long hitch, a call, the screen), bring it back
+  watchdog(now) {
+    if (!this.ctx || this.muted || document.hidden) return;
+    if (this.ctx.state !== 'running' && (!this._wd || now - this._wd > 1000)) { this._wd = now; this.resume(); }
+  }
 
   _impulse(seconds, decay) {
     const c = this.ctx, len = Math.floor(c.sampleRate * seconds);
@@ -132,7 +145,11 @@ export class Audio {
     if (!this.ready || this.muted) return;
     if (!opts.pos && this.ctxPos) opts = { ...opts, pos: this.ctxPos };
     const c = this.ctx;
-    let delay = opts.delay || 0, vol = Math.min(1, 0.45 * power);
+    // thumps landing together merge into one (several at once just add sub that the speaker can't take)
+    const now0 = c.currentTime;
+    if (this._lastThump && now0 - this._lastThump < 0.1 && power <= this._lastThumpP) return;
+    this._lastThump = now0; this._lastThumpP = power;
+    let delay = opts.delay || 0, vol = Math.min(0.6, 0.32 * power);
     if (opts.pos) {
       const d = Math.hypot(opts.pos.x - this.listener.x, opts.pos.y - this.listener.y, opts.pos.z - this.listener.z);
       delay += d / SPEED_OF_SOUND;
@@ -143,7 +160,7 @@ export class Audio {
     o.type = 'sine';
     const f0 = 95 - Math.min(40, power * 10);
     o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(28, t + 0.35 + power * 0.25);
+    o.frequency.exponentialRampToValueAtTime(48, t + 0.35 + power * 0.25);
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.012);

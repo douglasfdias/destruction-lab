@@ -75,7 +75,7 @@ class ParticleSystem {
       p.vy += p.g * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.collide) {
-        const f = floorAt(p.x, p.z);
+        const f = floorAt(p.x, p.z, p.y);
         if (p.y < f + 0.02) { p.y = f + 0.02; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; }
       }
       p.r += p.vr * dt;
@@ -307,7 +307,7 @@ export class FX {
       if (!c.rest) {
         c.v.y -= 13 * dt;
         c.p.addScaledVector(c.v, dt);
-        const f = floorAt(c.p.x, c.p.z) + c.s.y * 0.5;
+        const f = floorAt(c.p.x, c.p.z, c.p.y - c.s.y * 0.5) + c.s.y * 0.5;
         if (c.p.y < f) {
           c.p.y = f;
           if (c.v.y < -1.5 && c.snd && c.bounced < 2) { c.snd(c.p, -c.v.y); }

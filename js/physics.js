@@ -71,10 +71,15 @@ export class Physics {
     if (i < 0 || k < 0 || i >= NX * 2 || k >= NZ * 2) return -1;
     return i + k * NX * 2;
   }
-  floorAt(x, z) {
+  // rubble is a 2D height map (top of the frozen debris in each column), so it only counts as floor for points
+  // near or above that top: debris resting on an upper floor must not turn the whole column under it into an
+  // invisible platform (pieces used to stop in mid-air there)
+  floorAt(x, z, y = Infinity) {
     const t = this.terrain.heightAt(x, z);
     const r = this.rubbleIndex(x, z);
-    return r < 0 ? t : Math.max(t, this.rubble[r]);
+    if (r < 0) return t;
+    const top = this.rubble[r];
+    return top > t && y > top - 0.75 ? top : t;
   }
   _stampRubble(b) {
     for (const p of b.pieces) {
@@ -268,7 +273,7 @@ export class Physics {
     for (let i = 0; i < pts.length; i += 3) {
       const x = pts[i], y = pts[i + 1], z = pts[i + 2];
       if (y > lowY + 0.3) continue;
-      const fl = ignoreRubble ? this.terrain.heightAt(x, z) : this.floorAt(x, z);
+      const fl = ignoreRubble ? this.terrain.heightAt(x, z) : this.floorAt(x, z, y);
       if (y - 0.2 < fl) return true;
       const c = worldToCell(x, y - 0.2, z);
       if (c >= 0 && this.world.mat[c]) return true;
@@ -280,10 +285,19 @@ export class Physics {
     if (this._supported(b, true)) return true;
     let lowY = 1e9;
     for (const s of b.samples) { const y = tmpV.copy(s).applyQuaternion(b.quat).add(b.pos).y; if (y < lowY) lowY = y; }
+    const low = [];
+    for (const s of b.samples) { const p = tmpV.copy(s).applyQuaternion(b.quat).add(b.pos); if (p.y < lowY + 0.3) low.push(p.x, p.y - 0.25, p.z); }
     for (const o of this.frozen) {
       if (o === b || o.dead) continue;
       const dx = o.pos.x - b.pos.x, dz = o.pos.z - b.pos.z, rr = o.radius + b.radius;
-      if (o.pos.y < b.pos.y && dx * dx + dz * dz < rr * rr && o.pos.y + o.radius > lowY - 0.3) return true;
+      if (o.pos.y - o.radius > lowY || dx * dx + dz * dz > rr * rr) continue;
+      for (const p of o.pieces) {
+        const w = tmpV2.copy(p.lp).applyQuaternion(o.quat).add(o.pos), pr = p.s.length() * VOX * 0.45 + 0.2;
+        for (let i = 0; i < low.length; i += 3) {
+          const ex = low[i] - w.x, ey = low[i + 1] - w.y, ez = low[i + 2] - w.z;
+          if (ex * ex + ey * ey + ez * ez < pr * pr) return true;
+        }
+      }
     }
     return false;
   }
@@ -339,7 +353,7 @@ export class Physics {
 
   // ---------- impulses ----------
   applyImpulse(b, J, point) {
-    if (b.sleeping || b.frozen) { if (b.frozen) this.unfreeze(b); b.sleeping = false; b.sleepT = 0; }
+    if (b.sleeping || b.frozen) { if (b.frozen) { this.unfreeze(b); this._rubbleDirty = true; } b.sleeping = false; b.sleepT = 0; }
     b.vel.addScaledVector(J, b.invMass);
     if (point) {
       tmpV3.copy(point).sub(b.pos).cross(J).multiplyScalar(b.invI);
@@ -411,6 +425,7 @@ export class Physics {
 
   // ---------- simulation ----------
   step(dt) {
+    if (this._rubbleDirty) { this._rubbleDirty = false; this.rebuildRubble(); this._needSupportCheck = true; }
     this._processWakes();
     const world = this.world;
     const contacts = [];
@@ -434,7 +449,7 @@ export class Physics {
       for (const s of b.samples) {
         const p = tmpV.copy(s).applyQuaternion(b.quat).add(b.pos);
         let nx = 0, ny = 0, nz = 0, depth = 0, cell = -1;
-        const floor = this.floorAt(p.x, p.z);
+        const floor = this.floorAt(p.x, p.z, p.y);
         if (p.y < floor) { ny = 1; depth = floor - p.y; }
         else {
           const c = worldToCell(p.x, p.y, p.z);
@@ -678,7 +693,22 @@ export class Physics {
       const t = -bb - Math.sqrt(disc);
       if (t > 0 && t < bt) { bt = t; best = { b, t }; }
     };
-    for (const b of this.bodies) test(b, b.sphere ? b.rad * 1.2 : b.radius * 0.6);
+    const testBody = (b) => {
+      if (b.sphere) return test(b, b.rad * 1.2);
+      if (b.pieces.length <= 1) return test(b, b.radius * 0.6);
+      // bounding sphere first, then each block
+      const oc = tmpV.copy(o).sub(b.pos), bb = oc.dot(d);
+      if (bb * bb - oc.lengthSq() + b.radius * b.radius < 0) return;
+      for (const p of b.pieces) {
+        const w = tmpV2.copy(p.lp).applyQuaternion(b.quat).add(b.pos), r = p.s.length() * VOX * 0.42;
+        const pc = tmpV.copy(o).sub(w), pb = pc.dot(d), disc = pb * pb - pc.lengthSq() + r * r;
+        if (disc < 0) continue;
+        const t = -pb - Math.sqrt(disc);
+        if (t > 0 && t < bt) { bt = t; best = { b, t }; }
+      }
+    };
+    for (const b of this.bodies) testBody(b);
+    for (const b of this.frozen) testBody(b);
     for (const b of this.props) {
       if (b.dead) continue;
       // OBB slab test

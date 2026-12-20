@@ -446,7 +446,7 @@ class Game {
   }
   groundUnder(x, y, z) {
     // highest support below feet+0.55 (step-up height)
-    let g = this.physics.floorAt(x, z);
+    let g = this.physics.floorAt(x, z, y + 0.3);
     for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) {
       for (let j = Math.floor((y + 0.55) / VOX); j >= 0; j--) {
         const c = worldToCell(x + dx, j * VOX + 0.01, z + dz);
@@ -898,7 +898,7 @@ class Game {
       // heavy ball rolling on the ground
       p.vel.multiplyScalar(1 - Math.min(1, 0.9 * h));
       const rad = p.radius || 0.13;
-      const f = this.physics.floorAt(p.pos.x, p.pos.z) + rad;
+      const f = this.physics.floorAt(p.pos.x, p.pos.z, p.pos.y - rad) + rad;
       p.pos.addScaledVector(p.vel, h);
       if (p.pos.y < f) { p.pos.y = f; p.vel.y = Math.max(0, p.vel.y); }
       const c = worldToCell(p.pos.x, p.pos.y, p.pos.z);
@@ -1675,6 +1675,7 @@ class Game {
   // ---------------- main loop ----------------
   loop() {
     requestAnimationFrame(this.loop);
+    this.audio.watchdog(performance.now());
     if (this.paused) { this.clock.getDelta(); return; }
     const rdt = Math.min(0.05, this.clock.getDelta());
     const t0 = performance.now();
@@ -1733,7 +1734,7 @@ class Game {
       this.camera.updateMatrixWorld(true);
     }
     const F0 = performance.now();
-    this.fx.update(dt, (x, z) => this.physics.floorAt(x, z), this.camera);
+    this.fx.update(dt, (x, z, y) => this.physics.floorAt(x, z, y), this.camera);
     if (this.prof) this.prof.fx += performance.now() - F0;
     this.vmLight.intensity *= Math.exp(-rdt * 30);
     // floaters
