@@ -6,7 +6,7 @@ import { Terrain } from './terrain.js';
 import { FX } from './fx.js';
 import { Audio, Haptics } from './audio.js';
 import { makeMaterialTextures, makeCrackTexture, makeGroundTexture, makeParticleAtlas, makeDecalTextures, makeDuelGroundTexture } from './textures.js';
-import { makeWeapons, setSleeveColor } from './weapons.js';
+import { makeWeapons, setSleeveColor, chickenModel } from './weapons.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -40,6 +40,12 @@ const WICON = {
   granada: '<circle cx="11" cy="14" r="6"/><path d="M11 8V5h4"/>',
   canhao: '<path d="M4 14l14-7 2 4-13 6z"/><circle cx="8" cy="18" r="3"/>',
   rpg: '<path d="M3 15l14-8 3 3-14 8zM17 7l4-2M6 18l-2 3"/>',
+  fuzil: '<path d="M1 10h15l2-2h5M4 10v3l-2 4M9 10v3h3l1 5h2l-1-5M16 10v2"/>',
+  galinha: '<path d="M7 20h9a5 5 0 0 0 2-9l-2-4h-3l-1 3H7a4 4 0 0 0 0 10zM13 4l1-2 1 2M10 20v2M14 20v2"/>',
+  tesla: '<path d="M13 2L5 13h6l-2 9 9-12h-6z"/>',
+  bigorna: '<path d="M3 7h14l4 3h-6v3l3 4H6l3-4v-3H5z"/>',
+  bola: '<circle cx="13" cy="15" r="6"/><path d="M13 9V2M10 2h6"/>',
+  nuke: '<ellipse cx="12" cy="13" rx="5" ry="7"/><path d="M8 20l-2 3M16 20l2 3M7 13h10M12 6V3"/>',
 };
 const weaponIcon = (id, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WICON[id] || ''}</svg>`;
 
@@ -238,6 +244,29 @@ class Game {
       ball: () => mk(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.9, roughness: 0.25 })),
       grenade: () => { const g = new THREE.Group(); const b = mk(new THREE.SphereGeometry(0.07, 12, 10), new THREE.MeshStandardMaterial({ color: 0x4c5e3a, roughness: 0.7 })); b.scale.set(1, 1.2, 1); g.add(b); return g; },
       cannonball: () => mk(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshStandardMaterial({ color: 0x1d1e21, metalness: 0.7, roughness: 0.4 })),
+      chicken: () => { const g = chickenModel(2.2); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; },
+      wreck: () => {
+        const g = new THREE.Group();
+        g.add(mk(new THREE.SphereGeometry(0.35, 18, 14), new THREE.MeshStandardMaterial({ color: 0x2a2c31, metalness: 0.75, roughness: 0.4 })));
+        const ring = mk(new THREE.TorusGeometry(0.07, 0.025, 6, 12), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.9, roughness: 0.3 }));
+        ring.position.y = 0.38; g.add(ring);
+        return g;
+      },
+      anvil: () => {
+        const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x3a3d44, metalness: 0.8, roughness: 0.35 });
+        const top = mk(new THREE.BoxGeometry(0.9, 0.22, 0.38), m); top.position.y = 0.2; g.add(top);
+        const horn = mk(new THREE.ConeGeometry(0.17, 0.4, 10), m); horn.rotation.z = Math.PI / 2; horn.position.set(-0.62, 0.22, 0); g.add(horn);
+        g.add(mk(new THREE.BoxGeometry(0.3, 0.3, 0.26), m));
+        const foot = mk(new THREE.BoxGeometry(0.6, 0.14, 0.42), m); foot.position.y = -0.2; g.add(foot);
+        return g;
+      },
+      nuke: () => {
+        const g = new THREE.Group();
+        const b = mk(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffc531, roughness: 0.45 })); b.scale.set(1, 1, 1.45); g.add(b);
+        const band = mk(new THREE.CylinderGeometry(0.225, 0.225, 0.07, 16), new THREE.MeshStandardMaterial({ color: 0x1a1a1a })); band.rotation.x = Math.PI / 2; g.add(band);
+        for (let i = 0; i < 4; i++) { const f = mk(new THREE.BoxGeometry(0.02, 0.2, 0.14), new THREE.MeshStandardMaterial({ color: 0x1a1a1a })); const a = i * Math.PI / 2; f.position.set(Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.36); f.rotation.z = a; g.add(f); }
+        return g;
+      },
       rocket: () => {
         const g = new THREE.Group();
         const body = mk(new THREE.CylinderGeometry(0.055, 0.055, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x7a8a55 }));
@@ -714,9 +743,9 @@ class Game {
       if (!best) return null;
       if (best === 'boss') {
         const p = origin.clone().addScaledVector(dir, bt);
-        const dmg = (opts.kind === 'pellet' ? 3 : opts.kind === 'smg' ? 2.5 : 6) * (boh.head ? 1.6 : 1);
+        const dmg = (opts.kind === 'pellet' ? 3 : opts.kind === 'smg' ? 2.5 : opts.kind === 'ar' ? 3.5 : 6) * (boh.head ? 1.6 : 1);
         this.duel.damage(boh.b, dmg, 'tiro', p);
-        boh.b.vel.addScaledVector(dir, opts.kind === 'pellet' || opts.kind === 'smg' ? 0.5 : 1.2);
+        boh.b.vel.addScaledVector(dir, opts.kind === 'pellet' || opts.kind === 'smg' || opts.kind === 'ar' ? 0.5 : 1.2);
         this.fx.chipsBurst(p, 4, 0xffe14a, 3, 0.04, dir.clone().negate());
         return { point: p };
       }
@@ -804,7 +833,9 @@ class Game {
     const mesh = this.projMeshes[type]();
     mesh.position.copy(pos);
     this.scene.add(mesh);
-    const p = { type, pos: pos.clone(), vel: vel.clone(), mesh, age: 0, fuse: opts.fuse != null ? opts.fuse : 3, spin: new THREE.Vector3(R(-12, 12), R(-12, 12), R(-12, 12)), bounces: 0, energy: type === 'cannonball' ? 2600 : 0, exploded: false, rolling: false, trailAcc: 0 };
+    const p = { type, pos: pos.clone(), vel: vel.clone(), mesh, age: 0, fuse: opts.fuse != null ? opts.fuse : 3, spin: new THREE.Vector3(R(-12, 12), R(-12, 12), R(-12, 12)), bounces: 0, energy: { cannonball: 2600, wreck: 7000, anvil: 3400 }[type] || 0, radius: type === 'wreck' ? 0.35 : 0.13, exploded: false, rolling: false, trailAcc: 0 };
+    if (type === 'anvil' || type === 'nuke') p.spin.set(type === 'nuke' ? 0 : R(-1, 1), 0, type === 'nuke' ? 0 : R(-1, 1));
+    if (type === 'wreck') p.spin.multiplyScalar(0.3);
     if (type === 'rocket') { p.thrust = this.audio.hiss({ freq: 900, q: 0.6, vol: 0.3 }); p.trailAcc = 0; }
     this.projectiles.push(p);
     if (this.duel) this.duel.onProjectile(p);
@@ -825,11 +856,22 @@ class Game {
       const h = dt / steps;
       for (let s = 0; s < steps && !p.dead; s++) this.stepProjectile(p, h);
       p.mesh.position.copy(p.pos);
-      if (p.type === 'rocket') p.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), p.vel.clone().normalize());
+      if (p.type === 'rocket' || p.type === 'nuke') p.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), p.vel.clone().normalize());
       else if (!p.rolling) p.mesh.rotation.set(p.mesh.rotation.x + p.spin.x * dt, p.mesh.rotation.y + p.spin.y * dt, p.mesh.rotation.z + p.spin.z * dt);
       if (p.type === 'grenade') {
         p.fuse -= dt;
         if (p.fuse <= 0) { this.explode(p.pos.clone().add(new THREE.Vector3(0, 0.15, 0)), 1.0, 3.6, { source: 'grenade' }); p.dead = true; p.exploded = true; }
+      }
+      if (p.type === 'chicken') {
+        p.fuse -= dt;
+        if (p.fuse < 0.8 && !p.panic) { p.panic = true; this.audio.squeak({ pos: p.pos, vol: 0.6, pitch: 1.4, dur: 0.6 }); }
+        if (p.fuse <= 0) {
+          const at = p.pos.clone().add(new THREE.Vector3(0, 0.2, 0));
+          this.explode(at, 0.95, 3.4, { source: 'chicken' });
+          // feathers!
+          for (let i = 0; i < 26; i++) this.fx.chip(at, new THREE.Vector3(R(-5, 5), R(2, 8), R(-5, 5)), R(0.06, 0.12), i % 5 ? 0xf7f3e8 : 0xd8392b, { shape: new THREE.Vector3(1, 0.15, 0.6), life: 5 });
+          p.dead = true; p.exploded = true;
+        }
       }
       if (p.type === 'rocket') {
         p.trailAcc += dt;
@@ -841,26 +883,32 @@ class Game {
         }
         if (p.age > 5) { this.explode(p.pos.clone(), 1.6, 4.6, { source: 'rocket' }); p.dead = true; }
       }
-      if (p.type === 'cannonball' && p.rolling && p.age > 25) p.dead = true;
+      if ((p.type === 'cannonball' || p.type === 'wreck') && p.rolling && p.age > 25) p.dead = true;
       if ((p.type === 'rock' || p.type === 'ball') && p.age > 8) p.dead = true;
       if (p.pos.y < -20 || Math.abs(p.pos.x) > 200 || Math.abs(p.pos.z) > 200) p.dead = true;
     }
   }
 
   stepProjectile(p, h) {
-    const grav = p.type === 'rocket' ? -1.2 : p.type === 'ball' ? -9.81 : -13;
+    const grav = p.type === 'rocket' ? -1.2 : p.type === 'ball' ? -9.81 : p.type === 'anvil' ? -30 : -13;
     if (p.type === 'rocket') { const d = p.vel.clone().normalize(); p.vel.addScaledVector(d, 26 * h); if (p.vel.length() > 70) p.vel.setLength(70); }
     p.vel.y += grav * h;
     if (p.windK) p.vel.addScaledVector(this.wind, p.windK * h);
     if (p.rolling) {
       // heavy ball rolling on the ground
       p.vel.multiplyScalar(1 - Math.min(1, 0.9 * h));
-      const f = this.physics.floorAt(p.pos.x, p.pos.z) + 0.13;
+      const rad = p.radius || 0.13;
+      const f = this.physics.floorAt(p.pos.x, p.pos.z) + rad;
       p.pos.addScaledVector(p.vel, h);
       if (p.pos.y < f) { p.pos.y = f; p.vel.y = Math.max(0, p.vel.y); }
       const c = worldToCell(p.pos.x, p.pos.y, p.pos.z);
-      if (c >= 0 && this.world.mat[c]) { p.vel.x *= -0.3; p.vel.z *= -0.3; p.pos.addScaledVector(p.vel, h * 2); }
-      p.mesh.rotation.x += p.vel.z * h / 0.13; p.mesh.rotation.z -= p.vel.x * h / 0.13;
+      if (c >= 0 && this.world.mat[c]) {
+        const sp = Math.hypot(p.vel.x, p.vel.z);
+        // the wrecking ball keeps crushing walls while it rolls fast
+        if (p.type === 'wreck' && sp > 4 && p.energy > 0) { p.energy -= this.carve(p.pos, p.vel.clone().normalize(), 0.7, p); p.vel.multiplyScalar(0.7); }
+        else { p.vel.x *= -0.3; p.vel.z *= -0.3; p.pos.addScaledVector(p.vel, h * 2); }
+      }
+      p.mesh.rotation.x += p.vel.z * h / rad; p.mesh.rotation.z -= p.vel.x * h / rad;
       return;
     }
     const len = p.vel.length() * h;
@@ -872,14 +920,29 @@ class Game {
     let best = null, bt = 1e9;
     if (wh && wh.t < bt) { best = 'w'; bt = wh.t; }
     if (th && th.t < bt) { best = 't'; bt = th.t; }
-    if (bh && bh.t < bt && (bh.b.kind === 'prop' || p.type === 'rocket' || p.type === 'cannonball')) { best = 'b'; bt = bh.t; }
+    if (bh && bh.t < bt && (bh.b.kind === 'prop' || p.type === 'rocket' || p.type === 'cannonball' || p.type === 'wreck' || p.type === 'nuke' || p.type === 'anvil')) { best = 'b'; bt = bh.t; }
     const boh = this.duel ? this.duel.rayBosses(p.pos, dir, len, p.age < 0.4 ? p.owner : null) : null;
     if (boh && boh.t < bt) {
       const point = p.pos.clone().addScaledVector(dir, boh.t), sp = p.vel.length();
       if (p.type === 'rocket') { this.explode(point, 1.6, 4.6, { source: 'rocket' }); p.dead = true; p.exploded = true; return; }
-      const dmg = { rock: 6, ball: 4, grenade: 2, cannonball: 22 }[p.type] || 5;
+      if (p.type === 'nuke') { this.nukeBlast(point); p.dead = true; p.exploded = true; return; }
+      if (p.type === 'anvil' && !p.hitBoss) {
+        // BONK: big hit, knocked flat, and the anvil keeps falling
+        p.hitBoss = true;
+        this.duel.damage(boh.b, 32, 'bigorna', point);
+        if (boh.b.T && !boh.b.ko) { if (this.duel.realtime) boh.b.stunT = Math.max(boh.b.stunT || 0, 4); else boh.b.dizzy = 1; }
+        boh.b.vel.y -= 4; boh.b.knockT = 0.6;
+        this.audio.play('metalhit', { pos: point, vol: 1, rate: 0.6 }); this.audio.play('bigimpact', { pos: point, vol: 0.9 });
+        this.shake(0.4); this.haptic(0.6);
+        p.pos.copy(point).addScaledVector(dir, 0.6);
+        return;
+      }
+      if (p.type === 'anvil') { p.pos.addScaledVector(dir, len); return; }
+      const dmg = { rock: 6, ball: 4, grenade: 2, cannonball: 22, chicken: 3, wreck: 30 }[p.type] || 5;
       this.duel.damage(boh.b, dmg * (boh.head ? 1.5 : 1), 'projétil', point);
-      boh.b.vel.addScaledVector(dir, p.type === 'cannonball' ? 9 : 1.5); boh.b.knockT = 0.4;
+      boh.b.vel.addScaledVector(dir, p.type === 'wreck' ? 13 : p.type === 'cannonball' ? 9 : 1.5); boh.b.knockT = p.type === 'wreck' ? 0.8 : 0.4;
+      if (p.type === 'wreck') { boh.b.vel.y += 3; boh.b.onGround = false; p.vel.multiplyScalar(0.6); p.pos.copy(point).addScaledVector(dir, 0.9); this.shake(0.4); this.audio.play('bigimpact', { pos: point, vol: 1, rate: 0.8 }); return; }
+      if (p.type === 'chicken') { this.audio.squeak({ pos: point, vol: 0.6 }); p.vel.multiplyScalar(-0.4); p.pos.copy(point).addScaledVector(dir, -0.15); return; }
       if (p.type === 'cannonball') { p.vel.multiplyScalar(0.7); p.pos.copy(point).addScaledVector(dir, 0.6); this.shake(0.3); this.audio.play('bigimpact', { pos: point, vol: 1 }); return; }
       p.vel.multiplyScalar(-0.25); p.pos.copy(point).addScaledVector(dir, -0.1);
       if (p.type !== 'grenade') p.dead = true;
@@ -890,6 +953,35 @@ class Game {
     const normal = best === 'w' ? wh.normal : best === 't' ? th.normal : dir.clone().negate();
     const speed = p.vel.length();
     switch (p.type) {
+      case 'nuke':
+        this.nukeBlast(point.addScaledVector(normal, 0.3)); p.dead = true; p.exploded = true; return;
+      case 'anvil': {
+        // crushes straight down through floors while its energy lasts, then lands with a clang and a dust ring
+        if (best === 'b') { this.physics.applyImpulse(bh.b, new THREE.Vector3(0, -speed * 0.15, 0), point); if (bh.b.kind === 'prop') this.damageProp(bh.b, 220); }
+        let cost = 0;
+        if (best === 'w') cost = this.carve(point, dir, 0.6, p);
+        p.energy -= best === 'w' ? cost : 99999;
+        if (!p.clanged) { p.clanged = true; this.audio.play('metalhit', { pos: point, vol: 1, rate: 0.55, reverb: 0.5 }); this.audio.thump(0.8, { pos: point }); this.shake(0.35); this.haptic(0.6); if (this.duel) this.duel.onImpact(point); }
+        if (p.energy > 0 && best === 'w') { p.vel.multiplyScalar(0.75); p.pos.copy(point).addScaledVector(dir, 0.1); return; }
+        this.anvilLand(point, normal);
+        p.dead = true; p.exploded = true;
+        this.physics.spawnDebris(MAT.METAL, point.clone().addScaledVector(normal, 0.35), new THREE.Vector3(0, 0, 0), 0.9, 0x3a3d44, { breakable: false });
+        return;
+      }
+      case 'chicken': {
+        if (best === 'b') this.physics.applyImpulse(bh.b, dir.clone().multiplyScalar(0.2), point);
+        if (best === 'w' && wh.mat === MAT.GLASS) { this.world.damageCell(wh.cell, 10, { cause: 'bullet', vel: p.vel.clone().multiplyScalar(0.3) }); p.pos.copy(point).addScaledVector(dir, 0.05); return; }
+        // rubber: bouncy, with a hop now and then
+        // (bouncy on the floor, softer off walls so it doesn't come straight back)
+        const vn = p.vel.dot(normal), floor = normal.y > 0.5;
+        p.vel.addScaledVector(normal, -vn * (floor ? 1.72 : 1.35));
+        p.vel.multiplyScalar(floor ? 0.82 : 0.55);
+        if (normal.y > 0.5 && Math.random() < 0.5) { p.vel.y += R(1.5, 3); p.vel.x += R(-1.5, 1.5); p.vel.z += R(-1.5, 1.5); }
+        p.pos.copy(point).addScaledVector(normal, 0.1);
+        if (speed > 2 && this.sndBudget < 6) { this.sndBudget++; this.audio.squeak({ pos: point, vol: Math.min(0.6, 0.2 + speed / 20) }); }
+        p.spin.set(R(-8, 8), R(-8, 8), R(-8, 8));
+        return;
+      }
       case 'rocket':
         this.explode(point.addScaledVector(normal, 0.2), 1.6, 4.6, { source: 'rocket' }); p.dead = true; p.exploded = true; return;
       case 'grenade': {
@@ -932,23 +1024,26 @@ class Game {
         }
         return;
       }
+      case 'wreck':
       case 'cannonball': {
-        if (!p.exploded) { p.exploded = true; this.explode(point.clone().addScaledVector(normal, 0.2), 0.75, 2.4, { source: 'cannon', noCrater: best !== 't' }); }
+        const wreck = p.type === 'wreck';
+        if (!p.exploded) { p.exploded = true; if (wreck) this.wreckHit(point, normal, speed); else this.explode(point.clone().addScaledVector(normal, 0.2), 0.75, 2.4, { source: 'cannon', noCrater: best !== 't' }); }
+        else if (wreck && speed > 6 && best !== 't') this.wreckHit(point, normal, speed * 0.6);
         if (best === 'b') { this.physics.applyImpulse(bh.b, dir.clone().multiplyScalar(speed * 0.06), point); if (bh.b.kind === 'prop') this.damageProp(bh.b, 150); p.vel.multiplyScalar(0.6); p.pos.copy(point).addScaledVector(dir, 0.3); return; }
         if (best === 't') {
-          this.terrain.crater(point.x, point.z, 1.0, 0.35);
+          this.terrain.crater(point.x, point.z, wreck ? 1.2 : 1.0, wreck ? 0.25 : 0.35);
           const vn = p.vel.dot(normal);
-          p.vel.addScaledVector(normal, -vn * 1.25).multiplyScalar(0.55);
-          p.pos.copy(point).addScaledVector(normal, 0.14);
+          p.vel.addScaledVector(normal, -vn * (wreck ? 1.15 : 1.25)).multiplyScalar(wreck ? 0.7 : 0.55);
+          p.pos.copy(point).addScaledVector(normal, wreck ? 0.36 : 0.14);
           this.fx.chipsBurst(point, 10, 0x6b5a40, 5, 0.08, normal);
           if (p.vel.length() < 9) p.rolling = true;
           return;
         }
         // plough through voxels: destroy a ~1m wide hole while kinetic energy lasts
-        const cost = this.carve(point, dir, 0.62, p);
+        const cost = this.carve(point, dir, wreck ? 0.85 : 0.62, p);
         p.energy -= cost;
-        p.vel.multiplyScalar(Math.max(0, Math.sqrt(Math.max(0, p.energy) / 2600)));
-        if (p.energy <= 0 || p.vel.length() < 8) {
+        p.vel.multiplyScalar(Math.max(0, Math.sqrt(Math.max(0, p.energy) / (wreck ? 7000 : 2600))));
+        if (p.energy <= 0 || p.vel.length() < (wreck ? 5 : 8)) {
           const vn = p.vel.dot(normal);
           p.vel.addScaledVector(normal, -vn * 1.2).multiplyScalar(0.3);
           p.pos.copy(point).addScaledVector(normal, 0.15);
@@ -979,6 +1074,137 @@ class Game {
     }
     if (cost > 0 && this.sndBudget < 7) { this.sndBudget++; this.audio.play('crumble', { pos: point, vol: 0.8, rate: 0.95, lowpass: 2400 }); this.audio.play('bigimpact', { pos: point, vol: 0.6, rate: 0.9 }); }
     return cost;
+  }
+
+  // ---------------- new weapons: helpers ----------------
+  // first thing a ray from o hits: blocks, ground, loose bodies, bosses/henchmen -> {point, normal, what, ...}
+  aimRay(o, dir, maxT) {
+    const wh = this.world.raycast(o, dir, maxT), th = this.terrain.raycast(o, dir, maxT), bh = this.physics.raycastBodies(o, dir, maxT);
+    const boh = this.duel ? this.duel.rayBosses(o, dir, maxT, this.player) : null;
+    let best = null, bt = 1e9;
+    if (wh && wh.t < bt) { bt = wh.t; best = 'w'; }
+    if (th && th.t < bt) { bt = th.t; best = 't'; }
+    if (bh && bh.t < bt) { bt = bh.t; best = 'b'; }
+    if (boh && boh.t < bt) { bt = boh.t; best = 'boss'; }
+    if (!best) return null;
+    const point = o.clone().addScaledVector(dir, bt);
+    const normal = best === 'w' ? wh.normal : best === 't' ? th.normal : dir.clone().negate();
+    return { what: best, t: bt, point, normal, wh, bh, boh };
+  }
+
+  // Raio Tesla: a jagged arc to what the aim hits (max 32 m); fries blocks around the hit (metal and glass the most),
+  // leaves bosses dizzy and jumps to anyone else close by. charge 0.3..1
+  teslaStrike(o, dir, from, charge) {
+    const fx = this.fx, range = 32;
+    const hit = this.aimRay(o, dir, range);
+    const end = hit ? hit.point : o.clone().addScaledVector(dir, range);
+    const bolt = (a, b, w) => {
+      const n = 8, pts = [a.clone()], d = b.clone().sub(a), L = d.length();
+      for (let i = 1; i < n; i++) pts.push(a.clone().addScaledVector(d, i / n).add(new THREE.Vector3(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(Math.min(0.6, L * 0.05))));
+      pts.push(b.clone());
+      for (let i = 0; i < n; i++) fx.tracer(pts[i], pts[i + 1], w, 0.09, i % 2 ? 0xbfe4ff : 0x7fc4ff);
+      return pts;
+    };
+    const pts = bolt(from, end, 0.03 + charge * 0.03);
+    this.later(0.06, () => bolt(from, end, 0.02 + charge * 0.02));
+    // one little side branch for looks
+    const mid = pts[3 + ((Math.random() * 3) | 0)];
+    fx.tracer(mid, mid.clone().add(new THREE.Vector3(R(-1, 1), R(-1, 0.5), R(-1, 1))), 0.015, 0.08, 0xbfe4ff);
+    fx.light(from, 20, 0.12, 0x80c0ff);
+    fx.flashSprite(from, 1.5, [0.6, 0.8, 1], 0.08);
+    this.audio.zap(charge);
+    if (!hit) return;
+    const p = hit.point;
+    fx.light(p, 50 * charge, 0.25, 0x80c0ff);
+    fx.flashSprite(p, 3 + charge * 3, [0.65, 0.85, 1], 0.12);
+    for (let i = 0; i < 14 + charge * 16; i++) fx.spark(p, new THREE.Vector3(R(-1, 1), R(-0.2, 1.2), R(-1, 1)).normalize().multiplyScalar(R(3, 9)), { size: R(0.06, 0.12), life: R(0.2, 0.6), g0: 0.85, b0: 1 });
+    this.audio.zap(charge * 0.6, { pos: p, vol: 0.7 });
+    // blocks around the hit
+    const r = 1.1 + charge * 0.5, tmp = new THREE.Vector3(), ri = Math.ceil(r / VOX);
+    for (let dj = -ri; dj <= ri; dj++) for (let dk = -ri; dk <= ri; dk++) for (let di = -ri; di <= ri; di++) {
+      const c = worldToCell(p.x + di * VOX, p.y + dj * VOX, p.z + dk * VOX);
+      if (c < 0 || !this.world.mat[c]) continue;
+      const d = cellCenter(c, tmp).distanceTo(p);
+      if (d > r) continue;
+      const m = this.world.mat[c], k = m === MAT.METAL ? 3 : m === MAT.GLASS ? 10 : m === MAT.WOOD || m === MAT.TRIM ? 1.6 : 1;
+      this.world.damageCell(c, 75 * charge * k * (1 - d / r * 0.7), { cause: 'explosion', vel: tmp.clone().sub(p).normalize().multiplyScalar(3) });
+    }
+    if (hit.what === 'w' && (hit.wh.mat === MAT.WOOD || hit.wh.mat === MAT.TRIM) && charge > 0.8 && Math.random() < 0.5) fx.startFire(p, 5, 0.5, this.audio);
+    if (hit.what === 'b') { this.physics.applyImpulse(hit.bh.b, dir.clone().multiplyScalar(2 * charge), p); if (hit.bh.b.kind === 'prop') this.damageProp(hit.bh.b, 140 * charge); }
+    if (!this.duel) return;
+    // people: the one hit, then up to two more within 4 m (the arc jumps)
+    const zapped = [];
+    if (hit.what === 'boss') zapped.push(hit.boh.b);
+    const others = [...this.duel.bosses, ...(this.duel.crew ? this.duel.crew.targets() : [])].filter(b => b !== this.player && !b.ko && !b.crate && !zapped.includes(b));
+    others.sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p));
+    for (const b of others) { if (zapped.length >= 3) break; if (b.pos.distanceTo(p) < 4) { zapped.push(b); bolt(p, b.chest(), 0.025); } }
+    zapped.forEach((b, i) => {
+      const dmg = (i === 0 && hit.what === 'boss' ? 18 : 9) * charge;
+      this.duel.damage(b, dmg, 'choque', b.headPos());
+      if (b.T && !b.ko) { if (this.duel.realtime) b.stunT = Math.max(b.stunT || 0, 2 + charge * 1.5); else b.dizzy = 1; }
+      else if (b.crewMember && b.stunT != null) b.stunT = Math.max(b.stunT, 2);
+      for (let k = 0; k < 8; k++) fx.spark(b.chest(), new THREE.Vector3(R(-1, 1), R(0, 1), R(-1, 1)).multiplyScalar(4), { size: 0.06, life: 0.3, g0: 0.85, b0: 1 });
+    });
+  }
+
+  // Bigorna: drops from 22 m above whatever the aim hits (max 120 m). false if the aim hits nothing
+  dropAnvil(o, dir) {
+    const hit = this.aimRay(o, dir, 120);
+    if (!hit) return false;
+    const at = hit.point.clone();
+    if (hit.what === 'boss') at.copy(hit.boh.b.pos);
+    // it falls from high up: lands up to ~1 m off the mark (more with wind), so it isn't a sure hit
+    const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * 0.9;
+    at.x += Math.cos(a) * rr + this.wind.x * 0.15; at.z += Math.sin(a) * rr + this.wind.z * 0.15;
+    const start = at.clone(); start.y = Math.max(at.y, 0) + 22;
+    // marker on the ground: a quick dark ring of dust where it will land
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.fx.dust(new THREE.Vector3(at.x + Math.cos(a) * 0.5, at.y + 0.1, at.z + Math.sin(a) * 0.5), [0.35, 0.35, 0.38], { a: 0.35, s0: 0.3, s1: 0.8, life: 1.2, vy: 0.1 }); }
+    this.spawnProjectile('anvil', start, new THREE.Vector3(0, -6, 0));
+    // ~1 s of fall: the cartoon whistle from up there
+    this.audio.whistle(1.0, { pos: at, vol: 0.45 });
+    return true;
+  }
+  anvilLand(point, normal) {
+    this.audio.play('bigimpact', { pos: point, vol: 1, rate: 0.85, idx: 0 });
+    this.audio.collapse(0.35, { pos: point, vol: 0.7 });
+    const gh = point.y;
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; this.fx.dust(new THREE.Vector3(point.x + Math.cos(a) * 0.5, gh + 0.15, point.z + Math.sin(a) * 0.5), [0.62, 0.58, 0.5], { vx: Math.cos(a) * R(4, 7), vz: Math.sin(a) * R(4, 7), vy: R(0.1, 0.5), a: 0.5, s1: R(2, 3.5), drag: 2.2, life: R(1.5, 2.5) }); }
+    if (normal.y > 0.5 && this.terrain.heightAt(point.x, point.z) > point.y - 0.3) this.terrain.crater(point.x, point.z, 0.8, 0.25);
+    // shockwave on the ground knocks people nearby over (a little)
+    if (this.duel) for (const b of [...this.duel.bosses, ...(this.duel.crew ? this.duel.crew.targets() : [])]) {
+      if (b.ko || b.crate) continue;
+      const d = b.pos.distanceTo(point);
+      if (d < 2.2) { this.duel.damage(b, 14 * (1 - d / 2.2), 'bigorna', b.headPos()); b.vel.y += 3; b.knockT = 0.4; b.onGround = false; }
+    }
+    this.shake(0.3); this.haptic(0.5);
+  }
+  // wrecking ball smashing into something: heavy thud, chips and dust (no fire)
+  wreckHit(point, normal, speed) {
+    const k = Math.min(1, speed / 30);
+    this.audio.play('bigimpact', { pos: point, vol: 0.7 + k * 0.3, rate: 0.8 });
+    this.audio.thump(0.5 + k * 0.5, { pos: point });
+    this.fx.chipsBurst(point, 14, 0x8b8a86, 6, 0.1, normal);
+    for (let i = 0; i < 6; i++) this.fx.dust(point.clone().addScaledVector(normal, 0.3), [0.7, 0.68, 0.64], { a: 0.5, s1: R(2, 3.5), vy: R(0, 1) });
+    this.physics.blast(point, 6 * k, 2.5, null);
+    this.shake(0.25 + k * 0.3); this.haptic(0.4 + k * 0.4);
+  }
+  // mini-nuke: a big explosion plus a mushroom cloud
+  nukeBlast(pos) {
+    this.explode(pos, 2.4, 6, { source: 'nuke' });
+    const fx = this.fx, fq = this.q.fx || 0.75;
+    fx.flashSprite(pos, 40, [1, 1, 0.9], 0.3);
+    fx.light(pos, 300, 1.2, 0xfff0c0);
+    fx.shockwave(pos, 22, 1.2);
+    const gh = this.terrain.heightAt(pos.x, pos.z);
+    // stem and cap
+    for (let i = 0; i < 26 * fq; i++) { const y = R(0, 9); fx.fireball(new THREE.Vector3(pos.x + R(-0.8, 0.8), gh + y, pos.z + R(-0.8, 0.8)), { vx: 0, vy: R(2, 5), vz: 0, s0: 1.5, s1: R(3, 5), life: R(1.2, 2.2), drag: 1 }); }
+    for (let i = 0; i < 30 * fq; i++) { const a = R(0, Math.PI * 2), r = R(1, 4); fx.smoke(new THREE.Vector3(pos.x + Math.cos(a) * r, gh + R(8, 12), pos.z + Math.sin(a) * r), { dark: R(0.25, 0.5), vx: Math.cos(a) * R(1, 3), vy: R(1, 3), vz: Math.sin(a) * R(1, 3), s0: 3, s1: R(7, 11), life: R(6, 10), a: 0.7, drag: 0.8, spread: 1 }); }
+    for (let i = 0; i < 24 * fq; i++) { const a = i / (24 * fq) * Math.PI * 2; fx.dust(new THREE.Vector3(pos.x + Math.cos(a) * 2, gh + 0.3, pos.z + Math.sin(a) * 2), [0.6, 0.55, 0.47], { vx: Math.cos(a) * R(12, 18), vz: Math.sin(a) * R(12, 18), vy: R(0.2, 1), a: 0.55, s1: R(5, 8), drag: 1.5, life: R(3, 5) }); }
+    this.audio.play('cannon', { pos, idx: 0, vol: 1, rate: 0.5, reverb: 1, ref: 30 });
+    this.audio.thump(2, { pos });
+    this.later(0.5, () => this.audio.collapse(1.4, { pos, vol: 0.9 }));
+    this.toast('MINI-NUKE!');
+    this.slowmo(0.3, 1.2);
   }
 
   // ---------------- explosions ----------------
@@ -1253,7 +1479,7 @@ class Game {
   buildHUD() {
     const lvColors = ['#8BD3E6', '#9BE36B', '#FFC531', '#FF8A2A', '#FF4D4D', '#C77DFF'];
     this.lvColors = lvColors;
-    // weapons as icons: a small 3x3 grid that opens under the weapon button (the name shows up top when you pick one)
+    // weapons as icons: a small 5x3 grid that opens under the weapon button (the name shows up top when you pick one)
     const grid = $('wgrid');
     this.weapons.forEach((w, i) => {
       const b = document.createElement('button');

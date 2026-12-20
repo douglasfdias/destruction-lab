@@ -339,8 +339,10 @@ class Pistol extends Weapon {
 
 // ---------------- 3b. Submetralhadora (automática) ----------------
 class SMG extends Weapon {
-  constructor(game) {
-    super(game, { id: 'smg', name: 'Submetralhadora', level: 2, hint: 'Segure para rajada' });
+  constructor(game, def) {
+    super(game, def || { id: 'smg', name: 'Submetralhadora', level: 2, hint: 'Segure para rajada' });
+    // firing numbers (the assault rifle reuses this class with its own)
+    this.cfg = { cool: 0.085, dmg: 17, force: 2.2, kind: 'smg', bloom: 0.09, spread: 0.03, rec: 0.0045, recH: 0.004, kick: 0.06, flash: 2.4 };
     const g = this.gun = new THREE.Group();
     this.body = box(0.05, 0.06, 0.24, GUNMETAL, 0, 0.03, -0.08, { m: 0.55, r: 0.45 });
     const top = box(0.04, 0.012, 0.2, 0x1f2125, 0, 0.066, -0.08);
@@ -375,28 +377,33 @@ class SMG extends Weapon {
     const g = this.game;
     if (!this.isDown || !this.ready || this.anim || this.cool > 0 || this.rounds <= 0) return;
     if (g.duel && g.mode === 'duel' && this.burst > 0 && !g.duel.canFire()) { this.isDown = false; return; }
-    this.cool += 0.085;               // ~12 tiros por segundo
+    const C = this.cfg;
+    this.cool += C.cool;              // smg: ~12 tiros por segundo
     this.rounds--; this.burst++;
     // spread "blooms" while the trigger is held
-    this.heat = Math.min(1, this.heat + 0.09);
+    this.heat = Math.min(1, this.heat + C.bloom);
     const o = g.aimFrame.getWorldPosition(new THREE.Vector3());
-    const dir = this.aimDir(0.006 + this.heat * 0.03);
-    g.hitscan(o, dir, { dmg: 17, force: 2.2, tracer: this.burst % 2 === 1, from: this.muzzleWorld(), kind: 'smg', quiet: this.burst % 3 !== 1 });
+    const dir = this.aimDir(0.006 + this.heat * C.spread);
+    g.hitscan(o, dir, { dmg: C.dmg, force: C.force, tracer: this.burst % 2 === 1, from: this.muzzleWorld(), kind: C.kind, quiet: this.burst % 3 !== 1 });
     g.onFired(this);
-    g.audio.play('gunsharp', { vol: 0.55, rate: 1.35, rateJitter: 0.07, reverb: 0.3 });
-    g.audio.play('pistol', { vol: 0.4, rate: 1.25, rateJitter: 0.06 });
+    this.shotSound();
     const mp = this.muzzleWorld();
-    g.fx.flashSprite(mp, 2.4 + Math.random(), [1, 0.85, 0.5], 0.04);
+    g.fx.flashSprite(mp, C.flash + Math.random(), [1, 0.85, 0.5], 0.04);
     g.fx.light(mp, 5, 0.05, 0xffc070);
     g.vmFlash(1.6);
     if (this.burst % 3 === 0) g.fx.smoke(mp, { dark: 0.6, s0: 0.08, s1: 0.6, life: R(0.5, 0.9), vy: R(0.2, 0.5), a: 0.22, spread: 0.15 });
     this.ejectCasing(0xc9a24a, new THREE.Vector3(0.6, 0.6, 1.4), 0.024);
-    this.kick.z = 0.035; this.kick.rx = 0.06 + Math.random() * 0.03; this.kick.ry = R(-0.03, 0.03);
+    this.kick.z = 0.035; this.kick.rx = C.kick + Math.random() * 0.03; this.kick.ry = R(-0.03, 0.03);
     this.boltBack = 1;
-    g.recoil(0.0045 + this.heat * 0.004, R(-0.004, 0.004));
+    g.recoil(C.rec + this.heat * C.recH, R(-0.004, 0.004) * (C.rec / 0.0045));
     g.shake(0.035);
     if (this.burst % 2 === 1) g.haptic(0.12);
     if (this.rounds <= 0) this.reload();
+  }
+  shotSound() {
+    const a = this.game.audio;
+    a.play('gunsharp', { vol: 0.55, rate: 1.35, rateJitter: 0.07, reverb: 0.3 });
+    a.play('pistol', { vol: 0.4, rate: 1.25, rateJitter: 0.06 });
   }
   reload() {
     this.ready = false; this.isDown = false; this.status = 'Trocando o pente…';
@@ -871,8 +878,343 @@ class RocketLauncher extends Weapon {
   }
 }
 
+// ---------------- 9. Fuzil de assalto (automático, mais forte e com mais coice que a submetralhadora) ----------------
+class AssaultRifle extends SMG {
+  constructor(game) {
+    super(game, { id: 'fuzil', name: 'Fuzil de assalto', level: 3, hint: 'Segure para rajada (coice forte!)' });
+    this.cfg = { cool: 0.1, dmg: 30, force: 3.2, kind: 'ar', bloom: 0.11, spread: 0.04, rec: 0.009, recH: 0.008, kick: 0.09, flash: 3 };
+    // swap the SMG's model for a longer rifle with a curved mag, carry handle and solid stock
+    this.model.remove(this.gun);
+    const g = this.gun = new THREE.Group();
+    const OD = 0x4a4f3c;
+    g.add(box(0.05, 0.065, 0.3, GUNMETAL, 0, 0.03, -0.06, { m: 0.55, r: 0.45 }));
+    g.add(box(0.055, 0.055, 0.22, OD, 0, 0.03, -0.3, { r: 0.8 }));                       // handguard
+    g.add(cyl(0.011, 0.011, 0.2, 0x1a1b1f, 0, 0.035, -0.5, 'z', { m: 0.7, r: 0.35 }));   // barrel
+    g.add(box(0.02, 0.03, 0.03, 0x1a1b1f, 0, 0.035, -0.6));                              // flash hider
+    g.add(box(0.012, 0.05, 0.012, 0x1a1b1f, 0, 0.075, -0.38));                           // front sight
+    g.add(box(0.02, 0.03, 0.14, 0x1f2125, 0, 0.085, -0.05));                             // carry handle
+    const grip = box(0.038, 0.1, 0.05, 0x1f2125, 0, -0.04, 0.04); grip.rotation.x = -0.25; g.add(grip);
+    g.add(box(0.045, 0.08, 0.2, OD, 0, 0.0, 0.18, { r: 0.8 }));                          // stock
+    this.mag = new THREE.Group();
+    const m1 = box(0.03, 0.08, 0.045, 0x15171a, 0, 0, 0); const m2 = box(0.03, 0.07, 0.045, 0x15171a, 0, -0.065, -0.012); m2.rotation.x = 0.3;
+    this.mag.add(m1, m2); this.mag.position.set(0, -0.075, -0.1); g.add(this.mag);
+    this.bolt = box(0.014, 0.014, 0.03, 0xb8bcc4, 0.03, 0.05, -0.02, { m: 0.8, r: 0.3 }); g.add(this.bolt);
+    this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.035, -0.62); g.add(this.muzzle);
+    const rh = arm(1); rh.position.set(0, -0.06, 0.08); rh.rotation.x = 0.25; g.add(rh);
+    this.left = arm(-1); this.left.position.set(-0.03, -0.035, -0.28); this.left.rotation.set(0.15, 0.3, 0.2); g.add(this.left);
+    this.model.add(g);
+    this.base.set(0.18, -0.15, -0.3);
+  }
+  shotSound() {
+    const a = this.game.audio;
+    a.play('gunsharp', { vol: 0.7, rate: 1.05, rateJitter: 0.06, reverb: 0.4 });
+    a.play('pistol', { vol: 0.5, rate: 0.9, rateJitter: 0.05 });
+    if (this.burst % 3 === 1) a.play('heavyshot', { vol: 0.25, rate: 1.5, reverb: 0.3 });
+  }
+}
+
+// ---------------- 10. Galinha-bomba ----------------
+function chickenModel(s = 1) {
+  const g = new THREE.Group();
+  g.add(box(0.09 * s, 0.08 * s, 0.13 * s, 0xf7f3e8, 0, 0, 0, { r: 0.7 }));                // body
+  g.add(box(0.06 * s, 0.07 * s, 0.06 * s, 0xf7f3e8, 0, 0.06 * s, -0.06 * s, { r: 0.7 }));  // head
+  g.add(box(0.02 * s, 0.03 * s, 0.04 * s, 0xd8392b, 0, 0.11 * s, -0.06 * s));             // comb
+  g.add(box(0.025 * s, 0.02 * s, 0.03 * s, 0xffb020, 0, 0.055 * s, -0.1 * s));            // beak
+  g.add(box(0.015 * s, 0.025 * s, 0.015 * s, 0xd8392b, 0, 0.035 * s, -0.09 * s));         // wattle
+  for (const x of [-1, 1]) {
+    g.add(box(0.015 * s, 0.05 * s, 0.08 * s, 0xe9e2d0, x * 0.052 * s, 0.005 * s, 0.01 * s)); // wings
+    g.add(box(0.008 * s, 0.012 * s, 0.012 * s, 0x111111, x * 0.031 * s, 0.075 * s, -0.08 * s)); // eyes
+    g.add(box(0.012 * s, 0.05 * s, 0.012 * s, 0xffb020, x * 0.025 * s, -0.06 * s, 0));     // legs
+  }
+  g.add(box(0.05 * s, 0.05 * s, 0.03 * s, 0xf7f3e8, 0, 0.03 * s, 0.075 * s, { r: 0.7 })); // tail
+  return g;
+}
+export { chickenModel };
+class ChickenBomb extends Weapon {
+  constructor(game) {
+    super(game, { id: 'galinha', name: 'Galinha-bomba', level: 3, hint: 'Segure para tomar impulso, solte para jogar. Ela quica… e explode!' });
+    this.rh = arm(1); this.model.add(this.rh);
+    this.chick = chickenModel(1); this.chick.position.set(0, 0.07, -0.08); this.chick.rotation.y = 0.3;
+    this.rh.add(this.chick);
+    this.base.set(0.22, -0.2, -0.42);
+  }
+  preview() { return { speed: 10 + this.charge * 9, up: 3.5, grav: -13, wind: 0.3, off: [0.12, 0.06, -0.5] }; }
+  prep() {
+    this.status = 'Pegando a galinha…';
+    this.chick.visible = true;
+    this.play('fetch', 0.7, () => { this.ready = true; this.status = this.hint; }, [[0.45, () => this.game.audio.squeak({ vol: 0.35 })]]);
+  }
+  down() { super.down(); if (!this.ready || this.anim) return; this.charge = 0; this.status = 'Apertando a galinha…'; this.game.audio.squeak({ vol: 0.3, pitch: 0.8 }); }
+  up() {
+    const was = this.isDown; super.up();
+    if (!was || !this.ready || this.anim) return;
+    const power = this.charge;
+    this.ready = false;
+    this.play('throw', 0.32, () => { this.status = 'Pegando outra…'; this.play('next', 0.5, () => this.prep()); }, [[0.1, () => {
+      const g = this.game;
+      const p = new THREE.Vector3(0.12, 0.06, -0.5).applyMatrix4(g.aimFrame.matrixWorld);
+      const v = this.aimDir(0.01).multiplyScalar(10 + power * 9).add(new THREE.Vector3(0, 3.5, 0));
+      g.spawnProjectile('chicken', p, v, { fuse: 2.6 });
+      g.onFired(this);
+      g.audio.play('whoosh', { vol: 0.45, rate: 1.1 });
+      g.audio.squeak({ vol: 0.5, pitch: 1.2, dur: 0.35 });
+      this.chick.visible = false; this.charge = 0;
+    }]]);
+  }
+  pose(dt) {
+    if (this.isDown && this.ready && !this.anim) this.charge = Math.min(1, this.charge + dt / 0.7);
+    const a = this.anim, c = this.charge;
+    this.rh.position.set(c * 0.06, c * 0.12, c * 0.06); this.rh.rotation.set(c * 0.5, 0, -c * 0.3);
+    this.chick.scale.set(1 + c * 0.15, 1 - c * 0.2, 1); // squeezed
+    if (a && a.name === 'throw') { const t = easeOut(a.t / a.dur); this.rh.position.set(0.06 - t * 0.1, 0.12 - t * 0.2, 0.06 - t * 0.32); this.rh.rotation.set(0.5 - t * 0.4, 0, -0.3 + t * 0.3); }
+    if (a && (a.name === 'fetch' || a.name === 'next')) { const t = a.t / a.dur; this.rh.position.y = -0.3 * (1 - t); if (a.name === 'next') this.chick.visible = t > 0.3; }
+  }
+}
+
+// ---------------- 11. Raio Tesla ----------------
+class TeslaGun extends Weapon {
+  constructor(game) {
+    super(game, { id: 'tesla', name: 'Raio Tesla', level: 4, hint: 'Segure para carregar, solte para soltar o raio (deixa tonto)' });
+    const g = this.gun = new THREE.Group();
+    g.add(box(0.06, 0.07, 0.22, 0x3a3f4a, 0, 0.02, -0.02, { m: 0.5, r: 0.5 }));
+    const grip = box(0.035, 0.1, 0.05, 0x22252b, 0, -0.05, 0.04); grip.rotation.x = -0.2; g.add(grip);
+    g.add(cyl(0.022, 0.022, 0.26, 0x8a8f96, 0, 0.03, -0.24, 'z', { m: 0.8, r: 0.3 }));
+    this.coils = [];
+    for (let i = 0; i < 5; i++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.009, 6, 16), M(0xc87533, { m: 0.85, r: 0.3, e: 0x60a8ff, ei: 0 }).clone());
+      r.position.set(0, 0.03, -0.14 - i * 0.045); g.add(r); this.coils.push(r);
+    }
+    this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), new THREE.MeshBasicMaterial({ color: 0x9fd4ff }));
+    this.orb.position.set(0, 0.03, -0.4); g.add(this.orb);
+    this.glow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0x60a8ff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.orb.add(this.glow);
+    this.muzzle.position.set(0, 0.03, -0.42); g.add(this.muzzle);
+    const rh = arm(1); rh.position.set(0, -0.06, 0.06); rh.rotation.x = 0.2; g.add(rh);
+    this.lh = arm(-1); this.lh.position.set(-0.03, -0.04, -0.12); this.lh.rotation.set(0.15, 0.35, 0.25); g.add(this.lh);
+    this.model.add(g);
+    this.base.set(0.19, -0.15, -0.36);
+    this.hum = null;
+  }
+  ammo() { return [Math.round(this.charge * 100), 100]; }
+  prep() {
+    this.status = 'Ligando as bobinas…';
+    this.charge = 0;
+    this.play('boot', 0.9, () => { this.ready = true; this.status = this.hint; }, [
+      [0.15, () => this.game.audio.play('click', { vol: 0.4, rate: 0.6 })],
+      [0.5, () => this.game.audio.zap(0.1, { vol: 0.35 })],
+    ]);
+  }
+  stopLoops() { if (this.hum) { this.hum.stop(); this.hum = null; } }
+  down() {
+    super.down();
+    if (!this.ready || this.anim) return;
+    this.charge = 0; this.status = 'Carregando…';
+    this.stopLoops();
+    this.hum = this.game.audio.hiss({ freq: 300, q: 6, vol: 0.12 });
+  }
+  up() {
+    const was = this.isDown; super.up();
+    if (!was || !this.ready || this.anim) return;
+    this.stopLoops();
+    const c = this.charge;
+    if (c < 0.3) { this.charge = 0; this.status = 'Carga fraca: segure mais!'; this.game.audio.play('click', { vol: 0.3, rate: 1.5 }); return; }
+    this.fire(c);
+  }
+  fire(c) {
+    const g = this.game;
+    this.ready = false;
+    const o = g.aimFrame.getWorldPosition(new THREE.Vector3());
+    g.teslaStrike(o, this.aimDir(0.004), this.muzzleWorld(), c);
+    g.onFired(this);
+    this.kick.z = 0.06; this.kick.rx = 0.1;
+    g.recoil(0.012, 0); g.shake(0.2); g.haptic(0.4);
+    this.charge = 0;
+    this.status = 'Esfriando as bobinas…';
+    this.play('cool', 1.1, () => { this.ready = true; this.status = this.hint; }, [[0.5, () => this.game.audio.play('click', { vol: 0.25, rate: 0.8 })]]);
+  }
+  pose(dt) {
+    if (this.isDown && this.ready && !this.anim) {
+      this.charge = Math.min(1, this.charge + dt / 0.8);
+      if (this.hum) this.hum.set(300 + this.charge * 700, 0.1 + this.charge * 0.12);
+      this.status = this.charge >= 1 ? 'CARGA MÁXIMA! Solte!' : `Carregando… ${Math.round(this.charge * 100)}%`;
+      if (Math.random() < this.charge * 0.5) {
+        const p = this.muzzleWorld();
+        this.game.fx.spark(p, new THREE.Vector3(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(2), { size: 0.04, life: 0.12, g: 0, g0: 0.85, b0: 1 });
+      }
+    }
+    const c = this.charge, a = this.anim;
+    this.glow.material.opacity = c * 0.7 + (Math.random() < c ? 0.2 : 0);
+    this.glow.scale.setScalar(0.7 + c * 0.8);
+    this.coils.forEach((r, i) => { r.material.emissiveIntensity = Math.max(0, c * 2.2 - i * 0.25); });
+    this.gun.rotation.set(0, 0, 0);
+    this.gun.position.set(R(-1, 1) * c * 0.003, R(-1, 1) * c * 0.003, 0);
+    if (a && a.name === 'boot') { const t = a.t / a.dur; this.gun.rotation.z = pulse(t, 0, 0.8) * 0.4; }
+    if (a && a.name === 'cool') { const t = a.t / a.dur; this.gun.rotation.x = pulse(t, 0, 1) * 0.25; }
+  }
+  unequip() { super.unequip(); this.charge = 0; }
+}
+
+// ---------------- 12. Bigorna (cai do céu onde você mira) ----------------
+class AnvilDrop extends Weapon {
+  constructor(game) {
+    super(game, { id: 'bigorna', name: 'Bigorna', level: 4, hint: 'Toque: cai uma bigorna do céu onde você mirar' });
+    const g = this.gun = new THREE.Group();
+    // a goofy remote control with an antenna and a big red button
+    g.add(box(0.07, 0.12, 0.035, 0xffc531, 0, 0, 0, { r: 0.5 }));
+    g.add(box(0.05, 0.03, 0.01, 0x1a1a1a, 0, 0.03, -0.019));
+    this.button = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 12), M(0xd8392b, { r: 0.4 }));
+    this.button.rotation.x = Math.PI / 2; this.button.position.set(0, -0.025, -0.02); g.add(this.button);
+    g.add(cyl(0.004, 0.004, 0.12, 0x8a8f96, 0.025, 0.11, 0, 'y', { m: 0.9 }));
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), M(0xd8392b)); tip.position.set(0.025, 0.17, 0); g.add(tip);
+    const rh = arm(1); rh.position.set(0, -0.07, 0.04); rh.rotation.x = 0.5; g.add(rh);
+    g.rotation.x = 0.5;
+    this.model.add(g);
+    this.base.set(0.16, -0.17, -0.36);
+  }
+  prep() {
+    this.status = 'Ligando o controle…';
+    this.play('raise', 0.5, () => { this.ready = true; this.status = this.hint; }, [[0.3, () => this.game.audio.beep(1200, 0.05, 0.1)]]);
+  }
+  down() {
+    super.down();
+    if (!this.ready || this.anim) return;
+    const g = this.game;
+    const o = g.aimFrame.getWorldPosition(new THREE.Vector3());
+    const ok = g.dropAnvil(o, this.aimDir(0.002));
+    if (!ok) { this.status = 'Mire em algum lugar no chão ou num prédio'; g.audio.beep(400, 0.12, 0.12); return; }
+    g.onFired(this);
+    g.audio.beep(1600, 0.06, 0.14); g.later(0.09, () => g.audio.beep(2100, 0.08, 0.12));
+    g.haptic(0.15);
+    this.ready = false;
+    this.status = 'Lá vem ela…';
+    this.play('press', 1.6, () => { this.ready = true; this.status = this.hint; });
+  }
+  pose() {
+    const a = this.anim;
+    this.button.position.z = -0.02 + (a && a.name === 'press' ? pulse(a.t / 0.3, 0, 1) * 0.008 : 0);
+  }
+}
+
+// ---------------- 13. Bola de demolição ----------------
+class WreckingBall extends Weapon {
+  constructor(game) {
+    super(game, { id: 'bola', name: 'Bola de demolição', level: 4, hint: 'Segure para girar, solte para arremessar' });
+    this.rh = arm(1); this.model.add(this.rh);
+    this.spin = new THREE.Group(); this.spin.position.set(0, 0.02, -0.06); this.rh.add(this.spin);
+    this.links = [];
+    for (let i = 0; i < 4; i++) {
+      const l = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 5, 10), M(0x8a8f96, { m: 0.9, r: 0.35 }));
+      l.position.set(0, 0, -0.03 - i * 0.025); l.rotation.y = i % 2 ? Math.PI / 2 : 0; this.spin.add(l); this.links.push(l);
+    }
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), M(0x2a2c31, { m: 0.75, r: 0.4 }));
+    this.ball.position.set(0, 0, -0.19); this.spin.add(this.ball);
+    this.base.set(0.2, -0.2, -0.45);
+    this.ang = 0; this.whT = 0;
+  }
+  preview() { return { speed: 14 + this.charge * 16, up: 3, grav: -13, wind: 0.05, off: [0.1, 0.05, -0.6] }; }
+  prep() {
+    this.status = 'Pegando a bola…';
+    this.ball.visible = true; this.spin.visible = true;
+    this.play('lift', 0.9, () => { this.ready = true; this.status = this.hint; }, [[0.2, () => this.game.audio.play('metaldrop', { vol: 0.35, rate: 0.6 })], [0.6, () => this.game.audio.play('click', { vol: 0.3, rate: 0.5 })]]);
+  }
+  down() { super.down(); if (!this.ready || this.anim) return; this.charge = 0; this.status = 'Girando…'; }
+  up() {
+    const was = this.isDown; super.up();
+    if (!was || !this.ready || this.anim) return;
+    const power = Math.max(0.15, this.charge);
+    this.ready = false;
+    const g = this.game;
+    const p = new THREE.Vector3(0.1, 0.05, -0.6).applyMatrix4(g.aimFrame.matrixWorld);
+    const v = this.aimDir(0.006).multiplyScalar(14 + power * 16).add(new THREE.Vector3(0, 3, 0));
+    g.spawnProjectile('wreck', p, v);
+    g.onFired(this);
+    g.audio.play('whooshbig', { vol: 0.7, rate: 0.7 });
+    g.haptic(0.5); g.shake(0.15);
+    this.kick.z = 0.08;
+    this.charge = 0; this.spin.visible = false;
+    this.status = 'Pegando outra bola…';
+    this.play('next', 1.2, () => this.prep());
+  }
+  pose(dt) {
+    if (this.isDown && this.ready && !this.anim) {
+      this.charge = Math.min(1, this.charge + dt / 1.2);
+      this.status = this.charge >= 1 ? 'Força total! Solte!' : 'Girando…';
+    }
+    const c = this.charge, a = this.anim;
+    // spins around faster and faster while held
+    if (this.isDown && this.ready && !this.anim) {
+      this.ang += dt * (6 + c * 14);
+      this.whT -= dt;
+      if (this.whT <= 0) { this.whT = Math.PI * 2 / (6 + c * 14); this.game.audio.play('whoosh', { vol: 0.2 + c * 0.3, rate: 0.6 + c * 0.4 }); }
+    } else this.ang *= Math.exp(-dt * 6);
+    this.spin.rotation.set(Math.sin(this.ang) * 0.9 * Math.min(1, c * 3), this.ang, 0);
+    this.rh.position.set(0, c * 0.08, 0);
+    if (a && (a.name === 'lift' || a.name === 'next')) { const t = a.t / a.dur; this.rh.position.y = -0.35 * (1 - easeOut(t)); if (a.name === 'next') this.spin.visible = t > 0.5; }
+  }
+}
+
+// ---------------- 14. Mini-nuke ----------------
+class MiniNuke extends Weapon {
+  constructor(game) {
+    super(game, { id: 'nuke', name: 'Mini-nuke', level: 5, hint: 'Toque para lançar. Só 1 por partida no duelo!' });
+    const g = this.gun = new THREE.Group();
+    g.add(cyl(0.085, 0.085, 0.7, 0x5c6650, 0, 0, -0.15, 'z', { r: 0.7 }));
+    g.add(cyl(0.095, 0.095, 0.06, 0xffc531, 0, 0, -0.5, 'z', { r: 0.5 }));
+    g.add(cyl(0.095, 0.095, 0.06, 0x1a1a1a, 0, 0, 0.2, 'z'));
+    g.add(box(0.03, 0.1, 0.04, 0x1a1a1a, 0, -0.12, -0.05));
+    this.bomb = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), M(0xffc531, { r: 0.45 })); body.scale.set(1, 1, 1.4); this.bomb.add(body);
+    this.bomb.add(cyl(0.071, 0.071, 0.025, 0x1a1a1a, 0, 0, 0, 'z'));
+    this.bomb.position.set(0, 0, -0.52);
+    g.add(this.bomb);
+    this.muzzle.position.set(0, 0, -0.55); g.add(this.muzzle);
+    const rh = arm(1); rh.position.set(0, -0.14, 0.0); rh.rotation.x = 0.4; g.add(rh);
+    const lh = arm(-1); lh.position.set(-0.05, -0.09, -0.3); lh.rotation.set(0.3, 0.2, 0); g.add(lh);
+    this.model.add(g);
+    this.base.set(0.24, -0.15, -0.3);
+    this.baseRot.set(0, 0.07, 0);
+    this.counting = false;
+  }
+  ammo() { return [this.bomb.visible ? 1 : 0, 1]; }
+  preview() { return { speed: 24, up: 4, grav: -13, wind: 0.15, off: null }; }
+  prep() {
+    this.status = 'Armando a mini-nuke…';
+    this.bomb.visible = true;
+    const a = this.game.audio;
+    this.play('arm', 1.5, () => { this.ready = true; this.status = this.hint; }, [
+      [0.2, () => a.play('click', { vol: 0.45, rate: 0.5 })], [0.6, () => a.play('lever', { vol: 0.5, rate: 0.7 })],
+      [1.0, () => a.beep(900, 0.08, 0.12)], [1.25, () => a.beep(1300, 0.12, 0.14)],
+    ]);
+  }
+  stopLoops() { this.counting = false; }
+  down() {
+    super.down();
+    if (!this.ready || this.anim) return;
+    const g = this.game;
+    const mp = this.muzzleWorld(), dir = this.aimDir(0.004);
+    g.spawnProjectile('nuke', mp.clone().addScaledVector(dir, 0.3), dir.clone().multiplyScalar(24).add(new THREE.Vector3(0, 4, 0)));
+    g.onFired(this);
+    g.audio.play('pop', { vol: 1, rate: 0.55, reverb: 0.5 });
+    g.audio.play('whooshbig', { vol: 0.6, rate: 0.6 });
+    g.audio.thump(0.5);
+    this.flash(1.2, 5);
+    this.bomb.visible = false;
+    this.kick.z = 0.14; this.kick.rx = 0.2;
+    g.recoil(0.04, 0); g.shake(0.4); g.haptic(0.7);
+    this.ready = false; this.status = 'Recarregando…';
+    this.play('reload', 2.4, () => this.prep());
+  }
+  pose() {
+    const a = this.anim;
+    this.gun.rotation.set(0, 0, 0); this.gun.position.set(0, 0, 0);
+    if (a && a.name === 'arm') { const t = easeOut(a.t / 0.7); this.gun.rotation.z = (1 - t) * 0.8; this.gun.position.y = -(1 - t) * 0.3; }
+    if (a && a.name === 'reload') { const t = a.t / a.dur; this.gun.rotation.x = pulse(t, 0, 1) * 0.3; }
+  }
+}
+
 export function setSleeveColor(hex) { M(SLEEVE).color.setHex(hex); }
 
 export function makeWeapons(game) {
-  return [Rock, Slingshot, Pistol, SMG, Shotgun, Rifle50, Grenade, Cannon, RocketLauncher].map(C => new C(game));
+  return [Rock, Slingshot, Pistol, SMG, Shotgun, Rifle50, Grenade, Cannon, RocketLauncher,
+    AssaultRifle, ChickenBomb, TeslaGun, AnvilDrop, WreckingBall, MiniNuke].map(C => new C(game));
 }

@@ -48,7 +48,7 @@ export const TEAMS = [
 ];
 
 // real time: no per-turn limit, the strong weapons have a stock per match
-const RT_STOCK = { rifle50: 5, granada: 4, canhao: 4, rpg: 3 };
+const RT_STOCK = { rifle50: 5, granada: 4, canhao: 4, rpg: 3, galinha: 4, tesla: 4, bigorna: 3, bola: 3, nuke: 1 };
 // pause between the computer's shots in real time (seconds)
 const RT_THINK = { facil: [4, 7], medio: [2.8, 5], dificil: [1.5, 2.8] };
 
@@ -57,6 +57,8 @@ export const RULES = {
   pedra: { shots: 2, stock: Infinity }, estilingue: { shots: 2, stock: Infinity }, pistola: { shots: 6, stock: Infinity }, smg: { shots: 20, stock: 4 },
   shotgun: { shots: 2, stock: Infinity }, rifle50: { shots: 1, stock: 4 }, granada: { shots: 1, stock: 3 },
   canhao: { shots: 1, stock: 3 }, rpg: { shots: 1, stock: 2 },
+  fuzil: { shots: 12, stock: 3 }, galinha: { shots: 1, stock: 3 }, tesla: { shots: 2, stock: 3 },
+  bigorna: { shots: 1, stock: 2 }, bola: { shots: 1, stock: 2 }, nuke: { shots: 1, stock: 1 },
 };
 
 // what the AI knows about each weapon's ballistics (full charge)
@@ -67,6 +69,10 @@ const AI_SPEC = {
   granada: { kind: 'arc', speed: 17, up: 3.5, grav: -13, wind: 0.3, hold: 0.45 },
   canhao: { kind: 'arc', speed: 62, up: 1.5, grav: -13, wind: 0.08, hold: 0.05 },
   rpg: { kind: 'rocket', hold: 0.05 },
+  fuzil: { kind: 'ray', hold: 1.4 }, tesla: { kind: 'ray', hold: 0.9 }, bigorna: { kind: 'ray', hold: 0.05 },
+  galinha: { kind: 'arc', speed: 19, up: 3.5, grav: -13, wind: 0.3, hold: 0.8 },
+  bola: { kind: 'arc', speed: 30, up: 3, grav: -13, wind: 0.05, hold: 1.3 },
+  nuke: { kind: 'arc', speed: 24, up: 4, grav: -13, wind: 0.15, hold: 0.05 },
 };
 const NOISE = { facil: [0.075, 0.07], medio: [0.032, 0.03], dificil: [0.012, 0.01] };
 
@@ -187,8 +193,9 @@ export class Duel {
   // a crate unlocked a weapon: light ones without limit, heavy ones with 2 uses
   unlockWeapon(b, id) {
     b.locked.delete(id);
-    const heavy = this.realtime ? RT_STOCK[id] != null : RULES[id].stock !== Infinity;
-    b.stock[id] = heavy ? 2 : Infinity;
+    const cap = this.realtime ? RT_STOCK[id] : RULES[id].stock;
+    const heavy = cap != null && cap !== Infinity;
+    b.stock[id] = heavy ? Math.min(2, cap) : Infinity;
   }
   liveTime() { return this.realtime ? this.liveT : this.totalT || 0; }
   get humans() { return this.seats.filter(s => s === 'human').length; }
@@ -405,9 +412,10 @@ export class Duel {
   }
   onProjectile(p) {
     p.owner = this.boss;
-    p.windK = { rock: 0.35, ball: 0.25, grenade: 0.3, cannonball: 0.08, rocket: 0.2 }[p.type] || 0;
+    p.windK = { rock: 0.35, ball: 0.25, grenade: 0.3, cannonball: 0.08, rocket: 0.2, chicken: 0.3, wreck: 0.05, nuke: 0.15 }[p.type] || 0;
     if (this.realtime) return;
-    if (this.turnShots <= 0 || ['cannonball', 'rocket', 'grenade'].includes(p.type)) this.followP = p;
+    // (the anvil falls straight down: the impact camera shows it better than following it)
+    if (p.type !== 'anvil' && (this.turnShots <= 0 || ['cannonball', 'rocket', 'grenade', 'chicken', 'wreck', 'nuke'].includes(p.type))) this.followP = p;
   }
   onImpact(pos) { if (!this.realtime) this.impact = { pos: pos.clone(), t: 0 }; }
 
@@ -506,7 +514,7 @@ export class Duel {
     const spec = AI_SPEC[w.id];
     const target = enemy.chest();
     // explosives sometimes go for the wall under the enemy, to make the roof collapse
-    if ((w.id === 'canhao' || w.id === 'rpg' || w.id === 'granada') && Math.random() < 0.35) target.y -= R(2.5, 4.5);
+    if (['canhao', 'rpg', 'granada', 'galinha', 'bola'].includes(w.id) && Math.random() < 0.35) target.y -= R(2.5, 4.5);
     const o = b.headPos();
     const dx = target.x - o.x, dz = target.z - o.z, dist = Math.hypot(dx, dz);
     const yaw0 = Math.atan2(-dx, -dz);
@@ -542,7 +550,7 @@ export class Duel {
   }
   aiPickWeapon(b) {
     const opts = [];
-    const W = { rpg: 5, canhao: 5, granada: 3, rifle50: 3, shotgun: 2, smg: 2.2, pistola: 1.5, estilingue: 0.8, pedra: 0.4 };
+    const W = { rpg: 5, canhao: 5, granada: 3, rifle50: 3, shotgun: 2, smg: 2.2, pistola: 1.5, estilingue: 0.8, pedra: 0.4, fuzil: 2.6, galinha: 2.5, tesla: 3, bigorna: 4, bola: 4, nuke: 6 };
     for (let i = 0; i < b.weapons.length; i++) { const id = b.weapons[i].id; if (b.stock[id] > 0) opts.push([i, W[id] || 1]); }
     let tot = opts.reduce((a, o) => a + o[1], 0), r = Math.random() * tot, pick = opts[0][0];
     for (const [i, wg] of opts) { r -= wg; if (r <= 0) { pick = i; break; } }
@@ -625,7 +633,7 @@ export class Duel {
       return;
     }
     if (ai.phase === 'hold') {
-      const hold = w.id === 'smg' ? 1.3 : AI_SPEC[w.id].hold;
+      const hold = w.id === 'smg' ? 1.3 : w.id === 'fuzil' ? 1.0 : AI_SPEC[w.id].hold;
       if (ai.t >= hold) { g.fireUp(true); ai.phase = 'wait'; ai.t = 0; ai.wait = R(think[0], think[1]); }
     }
   }

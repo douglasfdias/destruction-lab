@@ -299,6 +299,74 @@ export class Audio {
     o.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05); ns.stop(t0 + dur + 0.05);
   }
 
+  // rubber chicken squeak (galinha-bomba): a nasal tone that bends up and falls back
+  squeak(opts = {}) {
+    if (!this.ready || this.muted) return;
+    if (!opts.pos && this.ctxPos) opts = { ...opts, pos: this.ctxPos };
+    const c = this.ctx, [delay, sv, pan] = this._spatial(opts, 6);
+    const vol = sv * (opts.vol != null ? opts.vol : 0.5);
+    if (vol < 0.01) return;
+    const t0 = c.currentTime + delay, dur = opts.dur || (0.18 + Math.random() * 0.12), f = (opts.pitch || 1) * (520 + Math.random() * 120);
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f, t0);
+    o.frequency.exponentialRampToValueAtTime(f * 1.9, t0 + dur * 0.35);
+    o.frequency.exponentialRampToValueAtTime(f * 1.2, t0 + dur);
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 2.2;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(1, t0 + 0.02);
+    g.gain.setValueAtTime(1, t0 + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(bp).connect(g);
+    this._out(g, vol, pan, 0.15);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+
+  // electric discharge (Raio Tesla): mains-like buzz + crackle, mostly in the low mids
+  zap(power = 1, opts = {}) {
+    if (!this.ready || this.muted) return;
+    if (!opts.pos && this.ctxPos) opts = { ...opts, pos: this.ctxPos };
+    const c = this.ctx, [delay, sv, pan] = this._spatial(opts, 8);
+    const vol = sv * (opts.vol != null ? opts.vol : 0.8);
+    if (vol < 0.01) return;
+    this._noise();
+    const t0 = c.currentTime + delay, dur = 0.25 + power * 0.35;
+    for (const [f, type, v] of [[110, 'sawtooth', 0.5], [167, 'square', 0.25]]) {
+      const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); o.frequency.linearRampToValueAtTime(f * 0.8, t0 + dur);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600; lp.Q.value = 1;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.01);
+      g.gain.setValueAtTime(v, t0 + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(lp).connect(g); this._out(g, vol, pan, 0.25);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    // crackle: noise chopped into short bursts
+    const s = c.createBufferSource(); s.buffer = this._white; s.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t0);
+    for (let t = 0; t < dur; t += 0.015 + Math.random() * 0.03) { g.gain.setValueAtTime(Math.random() < 0.55 ? (0.2 + Math.random() * 0.5) * (1 - t / dur) : 0, t0 + t); }
+    g.gain.setValueAtTime(0, t0 + dur);
+    s.connect(bp).connect(g); this._out(g, vol * 0.6, pan, 0.3);
+    s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.03);
+  }
+
+  // cartoon falling whistle (bigorna): a soft tone gliding down for `dur` seconds
+  whistle(dur = 1, opts = {}) {
+    if (!this.ready || this.muted) return;
+    const c = this.ctx, [delay, sv, pan] = this._spatial(opts, 14);
+    const vol = sv * (opts.vol != null ? opts.vol : 0.35);
+    if (vol < 0.01) return;
+    const t0 = c.currentTime + delay;
+    const o = c.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(1500, t0); o.frequency.exponentialRampToValueAtTime(380, t0 + dur);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(1, t0 + 0.15);
+    g.gain.setValueAtTime(1, t0 + dur * 0.9); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    o.connect(lp).connect(g); this._out(g, vol, pan, 0.2);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+
   // filtered-noise hiss (fuse, rocket thrust). returns handle with stop()
   hiss(opts = {}) {
     if (!this.ready || this.muted) return { stop() {}, set() {} };

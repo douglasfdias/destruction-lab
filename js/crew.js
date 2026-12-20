@@ -10,8 +10,12 @@ const MAX_CREW = 3, CAP_HP = 40, DOWN_TIME = 12;
 const CONTENT = [
   { id: 'arma', w: 0 }, { id: 'municao', w: 30 }, { id: 'kit', w: 30 }, { id: 'armadilhas', w: 30 }, { id: 'capanga', w: 10 },
 ];
-const WNAME = { pistola: 'PISTOLA', smg: 'SUBMETRALHADORA', shotgun: 'SHOTGUN 12', rifle50: 'RIFLE .50', granada: 'GRANADA', canhao: 'CANHÃO', rpg: 'LANÇA-FOGUETES', rifle50s: 'TIRO DE .50' };
-const WORDER = ['pistola', 'smg', 'shotgun', 'granada', 'rifle50', 'canhao', 'rpg'];
+const WNAME = { pistola: 'PISTOLA', smg: 'SUBMETRALHADORA', shotgun: 'SHOTGUN 12', rifle50: 'RIFLE .50', granada: 'GRANADA', canhao: 'CANHÃO', rpg: 'LANÇA-FOGUETES', rifle50s: 'TIRO DE .50',
+  fuzil: 'FUZIL DE ASSALTO', galinha: 'GALINHA-BOMBA', tesla: 'RAIO TESLA', bigorna: 'BIGORNA', bola: 'BOLA DE DEMOLIÇÃO', nuke: 'MINI-NUKE' };
+// order the weapons come out of the crates in "armas nas caixas" (the mini-nuke last)
+const WORDER = ['pistola', 'smg', 'shotgun', 'granada', 'galinha', 'fuzil', 'rifle50', 'tesla', 'bola', 'canhao', 'bigorna', 'rpg', 'nuke'];
+// weapons with a stock per match that a crate can refill by one (not the mini-nuke)
+const AMMO = { rifle50: 'TIRO DE .50', granada: 'GRANADA', canhao: 'BALA DE CANHÃO', rpg: 'FOGUETE', fuzil: 'PENTE DE FUZIL', galinha: 'GALINHA-BOMBA', tesla: 'CARGA TESLA', bigorna: 'BIGORNA', bola: 'BOLA DE DEMOLIÇÃO' };
 const ORDERS = [
   { id: 'fetch', label: 'Buscar caixa', sub: 'corre até ela e volta' },
   { id: 'repair', label: 'Reparar', sub: 'tapa buracos · 1 kit', cost: 'kit' },
@@ -501,12 +505,12 @@ export class Crew {
       this.duel.unlockWeapon(boss, id);
       msg = `ARMA NOVA: ${WNAME[id]}!`;
     }
-    if (pick === 'municao' && !['rifle50', 'granada', 'canhao', 'rpg'].some(id => !boss.locked.has(id))) pick = 'kit';
+    const refill = Object.keys(AMMO).filter(id => !boss.locked.has(id) && boss.stock[id] !== Infinity);
+    if (pick === 'municao' && !refill.length) pick = 'kit';
     if (pick === 'municao') {
-      const ids = ['rifle50', 'granada', 'canhao', 'rpg'].filter(id => !boss.locked.has(id)), id = ids[(Math.random() * ids.length) | 0];
-      const names = { rifle50: 'TIRO DE .50', granada: 'GRANADA', canhao: 'BALA DE CANHÃO', rpg: 'FOGUETE' };
+      const ids = refill, id = ids[(Math.random() * ids.length) | 0];
       if (boss.stock[id] !== Infinity) boss.stock[id]++;
-      msg = `+1 ${names[id]}`;
+      msg = `+1 ${AMMO[id]}`;
     } else if (pick === 'kit') { st.kit++; msg = '+1 KIT DE REPARO'; }
     else if (pick === 'armadilhas') {
       const k = ['mina', 'mola', 'banana'][(Math.random() * 3) | 0], n = k === 'banana' ? 2 : 1;
