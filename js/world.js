@@ -148,9 +148,10 @@ export class World {
       if (j <= 4 && k >= k0 + 6 && k <= k0 + 8) continue;
       this.set(midI, j, k, MAT.PLASTER, 0xe9e4da);
     }
-    // front door (front = k1 side, facing +z / street)
+    // front door (front = k1 side, facing +z / street): open, the wooden leaf swung inside against the wall
     const doorI = i0 + 4;
-    for (let j = 1; j <= 4; j++) for (let i = doorI; i <= doorI + 1; i++) this.set(i, j, k1, MAT.WOOD, 0x8a5a32);
+    for (let j = 1; j <= 4; j++) for (let i = doorI; i <= doorI + 1; i++) this.set(i, j, k1, MAT.EMPTY);
+    for (let j = 1; j <= 4; j++) for (let k = k1 - 2; k <= k1 - 1; k++) this.set(doorI - 1, j, k, MAT.WOOD, 0x8a5a32);
     for (let j = 1; j <= 5; j++) { this.set(doorI - 1, j, k1, MAT.TRIM); this.set(doorI + 2, j, k1, MAT.TRIM); }
     for (let i = doorI - 1; i <= doorI + 2; i++) this.set(i, 5, k1, MAT.TRIM);
     // windows: [i or k start, along axis, wall side]
@@ -168,6 +169,19 @@ export class World {
     win('back', i0 + 4, 2, 3, 3); win('back', i0 + 15, 9, 3, 3);
     win('left', k0 + 4, 2, 3, 3); win('left', k0 + 9, 9, 3, 3);
     win('right', k0 + 9, 2, 3, 3); win('right', k0 + 4, 9, 3, 3);
+    // stairs to the second floor: along the back wall of the right-hand room, rising toward +x,
+    // 0.5 m steps (what a walking person steps up) of concrete with a wooden tread, the slab open above them
+    // and a railing around the hole upstairs
+    {
+      const s0 = i0 + 12, ka = k0 + 1, kb = k0 + 3;
+      for (let s = 0; s < 6; s++) for (let k = ka; k <= kb; k++) {
+        for (let j = 1; j <= s + 1; j++) this.set(s0 + s, j, k, j === s + 1 ? MAT.WOOD : MAT.CONCRETE, j === s + 1 ? 0xa77a48 : 0xb9b5ad);
+        this.set(s0 + s, 7, k, MAT.EMPTY);
+      }
+      const rail = (i, k) => { this.set(i, 8, k, MAT.METAL, 0x3c4450); if ((i + k) % 2 === 0) this.set(i, 9, k, MAT.METAL, 0x3c4450); };
+      for (let i = s0 - 1; i <= s0 + 5; i++) rail(i, kb + 1);
+      for (let k = ka; k <= kb; k++) rail(s0 - 1, k);
+    }
     // balcony: wood floor sticking out of front at j=7, metal railing
     for (let i = i0 + 8; i <= i0 + 18; i++) for (let k = k1 + 1; k <= k1 + 3; k++) this.set(i, 7, k, MAT.WOOD, 0xa77a48);
     for (let i = i0 + 8; i <= i0 + 18; i++) { this.set(i, 8, k1 + 3, MAT.METAL, 0x3c4450); if (i % 2 === 0) this.set(i, 9, k1 + 3, MAT.METAL, 0x3c4450); }
@@ -260,6 +274,18 @@ export class World {
     win('f', 3, 2, 3, 3); win('f', W - 6, 2, 3, 3);
     win('f', 2, 9, 3, 3); win('f', (W >> 1) - 1, 9, 3, 3); win('f', W - 5, 9, 3, 3);
     win('l', 4, 2, 2, 3); win('r', 4, 9, 2, 3); win('l', D - 6 > 4 ? D - 6 : 6, 9, 2, 3); win('r', D - 6 > 4 ? D - 6 : 6, 2, 2, 3);
+    // stairs (real blocks: concrete fill, wooden tread, 0.5 m steps that a walking boss steps up), the slab above
+    // each flight open, with a railing around the hole. Ground -> 2nd floor: along the front, left room, rising
+    // toward the boss's right (away from the back door and the henchmen's way in). 2nd floor -> roof: along the
+    // right wall, rising toward the front, so it comes out at the front corner, away from where the boss stands.
+    const step = (a, b, j0, h) => { for (let j = j0; j < j0 + h; j++) S(a, j, b, j === j0 + h - 1 ? MAT.WOOD : MAT.CONCRETE, j === j0 + h - 1 ? 0xa77a48 : 0xb9b5ad); };
+    for (let s = 0; s < 6; s++) for (let b = 1; b <= 3; b++) { step(6 + s, b, 1, s + 1); S(6 + s, 7, b, 0, null); }
+    for (let s = 0; s < 6; s++) for (let a = W - 4; a <= W - 2; a++) { step(a, D - 3 - s, 8, s + 1); S(a, 14, D - 3 - s, 0, null); }
+    const rail = (a, b, j) => { S(a, j, b, MAT.METAL, 0x3c4450); if ((a + b) % 2 === 0) S(a, j + 1, b, MAT.METAL, 0x3c4450); };
+    for (let a = 5; a <= 11; a++) rail(a, 4, 8);
+    for (let b = 1; b <= 3; b++) rail(5, b, 8);
+    for (let b = 4; b <= D - 3; b++) rail(W - 5, b, 15);
+    for (let a = W - 5; a <= W - 2; a++) rail(a, D - 2, 15);
     // back door
     for (let j = 1; j <= 4; j++) for (let a = 5; a <= 6; a++) S(a, j, D - 1, 0, null);
     for (const a of [4, 7]) for (let j = 1; j <= 4; j++) S(a, j, D - 1, MAT.WOOD, 0x8a5a32);
