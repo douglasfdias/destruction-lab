@@ -1190,7 +1190,7 @@ class Game {
   }
   // mini-nuke: a big explosion plus a mushroom cloud
   nukeBlast(pos) {
-    this.explode(pos, 2.4, 6, { source: 'nuke' });
+    this.explode(pos, 2.0, 5.2, { source: 'nuke' });
     const fx = this.fx, fq = this.q.fx || 0.75;
     fx.flashSprite(pos, 40, [1, 1, 0.9], 0.3);
     fx.light(pos, 300, 1.2, 0xfff0c0);
