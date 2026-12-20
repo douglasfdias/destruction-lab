@@ -155,6 +155,7 @@ export class FX {
       scene.add(m); this.tracers.push(m);
     }
     this.fires = [];
+    this.mush = [];
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3();
   }
 
@@ -176,6 +177,8 @@ export class FX {
     this.decalCell.clear();
     for (const f of this.fires) if (f.snd) f.snd.stop();
     this.fires.length = 0;
+    for (const m of this.mush) this.scene.remove(m.g);
+    this.mush.length = 0;
   }
 
   // ---- decals ----
@@ -294,9 +297,67 @@ export class FX {
     return f;
   }
 
+  // nuclear mushroom cloud built from big soft puffs: a fireball that rises into a rolling ring-shaped cap on a
+  // stem, a ground skirt rushing outward, and a radioactive green glow inside the cap. ~12 s, then it fades.
+  mushroom(pos, s = 1) {
+    const g = new THREE.Group(); g.position.copy(pos);
+    const geo = this._puffGeo || (this._puffGeo = new THREE.IcosahedronGeometry(1, 1));
+    const mk = (color, emissive) => new THREE.MeshLambertMaterial({ color, emissive, transparent: true, opacity: 1, depthWrite: false, flatShading: false });
+    const capM = mk(0xffb040, 0xff7a10), stemM = mk(0xd08040, 0xa04010), skirtM = mk(0xb8ab98, 0x000000);
+    const glowM = new THREE.MeshBasicMaterial({ color: 0x6aff3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const puff = (m, x, y, z, r) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.setScalar(r); o.userData = { x, y, z, r, ph: Math.random() * 6 }; g.add(o); return o; };
+    const ring = [], dome = [], stem = [], skirt = [], glow = [];
+    const NR = 14;
+    for (let i = 0; i < NR; i++) { const a = i / NR * Math.PI * 2; ring.push(puff(capM, Math.cos(a), 0, Math.sin(a), 1)); ring[i].userData.a = a; }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, r = i ? 0.55 : 0; dome.push(puff(capM, Math.cos(a) * r, 0.6, Math.sin(a) * r, 1)); dome[i].userData.a = a; dome[i].userData.rr = r; }
+    for (let i = 0; i < 14; i++) stem.push(puff(stemM, (Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3, 1));
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; skirt.push(puff(skirtM, Math.cos(a), 0.4, Math.sin(a), 1)); skirt[i].userData.a = a; }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; glow.push(puff(glowM, Math.cos(a), 0, Math.sin(a), 1)); glow[i].userData.a = a; }
+    const core = puff(glowM, 0, 0, 0, 1);
+    const light = new THREE.PointLight(0x7dff4a, 0, 60 * s, 1.4); g.add(light);
+    for (const o of g.children) o.castShadow = false;
+    this.scene.add(g);
+    this.mush.push({ g, s, t: 0, capM, stemM, skirtM, glowM, ring, dome, stem, skirt, glow, core, light });
+  }
+  _updateMush(dt) {
+    const lerp = (a, b, k) => a + (b - a) * k, cl = (x) => Math.max(0, Math.min(1, x));
+    for (let i = this.mush.length - 1; i >= 0; i--) {
+      const m = this.mush[i]; m.t += dt;
+      const t = m.t, s = m.s, END = 13;
+      if (t > END) { this.scene.remove(m.g); for (const mat of [m.capM, m.stemM, m.skirtM, m.glowM]) mat.dispose(); this.mush.splice(i, 1); continue; }
+      const H = 12 * s * (1 - Math.exp(-t / 1.7));                 // cap height
+      const ringR = s * (1.2 + 3.6 * (1 - Math.exp(-t / 2.2)));      // ring radius
+      const pr = s * Math.min(1, t / 0.35) * (1.6 + 1.6 * (1 - Math.exp(-t / 2.5)));   // puff size
+      const roll = t * 1.4;
+      for (const o of m.ring) { const u = o.userData, a = u.a + t * 0.12; o.position.set(Math.cos(a) * ringR, H + Math.sin(roll + u.ph) * 0.35 * s, Math.sin(a) * ringR); o.scale.setScalar(pr * (0.9 + 0.15 * Math.sin(roll * 1.3 + u.ph))); }
+      for (const o of m.dome) { const u = o.userData; o.position.set(Math.cos(u.a) * u.rr * ringR, H + pr * 0.8 + (u.rr ? 0 : pr * 0.25), Math.sin(u.a) * u.rr * ringR); o.scale.setScalar(pr * (u.rr ? 1 : 1.25)); }
+      const sh = Math.max(0, H - pr * 0.6);
+      m.stem.forEach((o, k) => { const f = (k + 0.5) / m.stem.length, w = s * (0.75 + 0.45 * cl(t / 3)) * (1 + (1 - f) * 0.6) * (0.9 + 0.12 * Math.sin(roll + o.userData.ph)); o.position.y = sh * f; o.scale.setScalar(w); o.visible = sh > 0.5; });
+      const skR = s * (2 + 11 * (1 - Math.exp(-t / 1.4))), skS = s * (0.8 + 1.6 * cl(t / 2));
+      for (const o of m.skirt) { const u = o.userData; o.position.set(Math.cos(u.a) * skR, 0.3 * s + skS * 0.4, Math.sin(u.a) * skR); o.scale.set(skS * 1.4, skS * 0.7, skS * 1.4); }
+      for (const o of m.glow) { const u = o.userData, a = u.a - t * 0.2; o.position.set(Math.cos(a) * ringR * 0.75, H + pr * 0.2, Math.sin(a) * ringR * 0.75); o.scale.setScalar(pr * 0.75); }
+      m.core.position.set(0, H + pr * 0.4, 0); m.core.scale.setScalar(pr * 1.1);
+      // colours: white-hot -> orange fire -> dark smoke tinted radioactive green
+      const k1 = cl(t / 1.8), k2 = cl((t - 1.8) / 3.5);
+      const cr = lerp(1, 0.52, k2), cg = lerp(lerp(0.95, 0.55, k1), 0.6, k2), cb = lerp(lerp(0.7, 0.15, k1), 0.44, k2);
+      m.capM.color.setRGB(cr, cg, cb); m.stemM.color.setRGB(cr * 0.9, cg * 0.85, cb * 0.9);
+      const em = Math.max(0.1 * cl((END - 3 - t) / 2), 1 - t / 6);
+      const glE = cl((t - 2) / 3) * 0.22;
+      m.capM.emissive.setRGB(1 * em, 0.5 * em + glE, 0.08 * em); m.stemM.emissive.setRGB(0.8 * em, 0.3 * em + glE * 1.4, 0.05 * em);
+      const fade = t > END - 4 ? (END - t) / 4 : 1;
+      m.capM.opacity = 0.95 * fade; m.stemM.opacity = 0.9 * fade;
+      m.skirtM.opacity = 0.75 * cl(t / 0.4) * Math.max(0, 1 - t / 7);
+      // radioactive glow: comes in as the fire cools, pulses
+      const gl = cl((t - 1.2) / 1.5) * fade * (0.75 + 0.25 * Math.sin(t * 4));
+      m.glowM.opacity = 0.6 * gl;
+      m.light.position.set(0, H, 0); m.light.intensity = (t < 0.4 ? 0 : 60) * gl;
+    }
+  }
+
   update(dt, floorAt, camera) {
     this.alpha.update(dt, floorAt);
     this.add.update(dt, floorAt);
+    if (this.mush.length) this._updateMush(dt);
     // chips
     const M = this._m;
     let w = 0;

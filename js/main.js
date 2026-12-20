@@ -6,7 +6,7 @@ import { Terrain } from './terrain.js';
 import { FX } from './fx.js';
 import { Audio, Haptics } from './audio.js';
 import { makeMaterialTextures, makeCrackTexture, makeGroundTexture, makeParticleAtlas, makeDecalTextures, makeDuelGroundTexture } from './textures.js';
-import { makeWeapons, setSleeveColor, chickenModel } from './weapons.js';
+import { makeWeapons, setSleeveColor, chickenModel, nukeModel, anvilModel } from './weapons.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -40,12 +40,12 @@ const WICON = {
   granada: '<circle cx="11" cy="14" r="6"/><path d="M11 8V5h4"/>',
   canhao: '<path d="M4 14l14-7 2 4-13 6z"/><circle cx="8" cy="18" r="3"/>',
   rpg: '<path d="M3 15l14-8 3 3-14 8zM17 7l4-2M6 18l-2 3"/>',
-  fuzil: '<path d="M1 10h15l2-2h5M4 10v3l-2 4M9 10v3h3l1 5h2l-1-5M16 10v2"/>',
+  fuzil: '<path d="M1 10h4l1-1h11v1h6v1.5h-6M6 10.5l-1 3.5-3 2M11 11v3l1.5 1M13.5 11.5c.5 3 1.5 5 3.5 6.5"/>',
   galinha: '<path d="M7 20h9a5 5 0 0 0 2-9l-2-4h-3l-1 3H7a4 4 0 0 0 0 10zM13 4l1-2 1 2M10 20v2M14 20v2"/>',
   tesla: '<path d="M13 2L5 13h6l-2 9 9-12h-6z"/>',
   bigorna: '<path d="M3 7h14l4 3h-6v3l3 4H6l3-4v-3H5z"/>',
   bola: '<circle cx="13" cy="15" r="6"/><path d="M13 9V2M10 2h6"/>',
-  nuke: '<ellipse cx="12" cy="13" rx="5" ry="7"/><path d="M8 20l-2 3M16 20l2 3M7 13h10M12 6V3"/>',
+  nuke: '<circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="1"/><path d="M13.5 14.6L16.2 19.4A8.5 8.5 0 0 1 7.8 19.4L10.5 14.6A3 3 0 0 0 13.5 14.6ZM9.0 12.0L3.5 12.0A8.5 8.5 0 0 1 7.7 4.6L10.5 9.4A3 3 0 0 0 9.0 12.0ZM13.5 9.4L16.2 4.6A8.5 8.5 0 0 1 20.5 12.0L15.0 12.0A3 3 0 0 0 13.5 9.4Z"/>',
 };
 const weaponIcon = (id, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WICON[id] || ''}</svg>`;
 
@@ -252,21 +252,8 @@ class Game {
         ring.position.y = 0.38; g.add(ring);
         return g;
       },
-      anvil: () => {
-        const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x3a3d44, metalness: 0.8, roughness: 0.35 });
-        const top = mk(new THREE.BoxGeometry(0.9, 0.22, 0.38), m); top.position.y = 0.2; g.add(top);
-        const horn = mk(new THREE.ConeGeometry(0.17, 0.4, 10), m); horn.rotation.z = Math.PI / 2; horn.position.set(-0.62, 0.22, 0); g.add(horn);
-        g.add(mk(new THREE.BoxGeometry(0.3, 0.3, 0.26), m));
-        const foot = mk(new THREE.BoxGeometry(0.6, 0.14, 0.42), m); foot.position.y = -0.2; g.add(foot);
-        return g;
-      },
-      nuke: () => {
-        const g = new THREE.Group();
-        const b = mk(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffc531, roughness: 0.45 })); b.scale.set(1, 1, 1.45); g.add(b);
-        const band = mk(new THREE.CylinderGeometry(0.225, 0.225, 0.07, 16), new THREE.MeshStandardMaterial({ color: 0x1a1a1a })); band.rotation.x = Math.PI / 2; g.add(band);
-        for (let i = 0; i < 4; i++) { const f = mk(new THREE.BoxGeometry(0.02, 0.2, 0.14), new THREE.MeshStandardMaterial({ color: 0x1a1a1a })); const a = i * Math.PI / 2; f.position.set(Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.36); f.rotation.z = a; g.add(f); }
-        return g;
-      },
+      anvil: () => anvilModel(1.1),
+      nuke: () => nukeModel(1.15),
       rocket: () => {
         const g = new THREE.Group();
         const body = mk(new THREE.CylinderGeometry(0.055, 0.055, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x7a8a55 }));
@@ -857,6 +844,7 @@ class Game {
       for (let s = 0; s < steps && !p.dead; s++) this.stepProjectile(p, h);
       p.mesh.position.copy(p.pos);
       if (p.type === 'rocket' || p.type === 'nuke') p.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), p.vel.clone().normalize());
+      if (p.type === 'nuke' && p.mesh.userData.light) p.mesh.userData.light.visible = (p.age * 5) % 1 < 0.5;
       else if (!p.rolling) p.mesh.rotation.set(p.mesh.rotation.x + p.spin.x * dt, p.mesh.rotation.y + p.spin.y * dt, p.mesh.rotation.z + p.spin.z * dt);
       if (p.type === 'grenade') {
         p.fuse -= dt;
@@ -864,7 +852,7 @@ class Game {
       }
       if (p.type === 'chicken') {
         p.fuse -= dt;
-        if (p.fuse < 0.8 && !p.panic) { p.panic = true; this.audio.squeak({ pos: p.pos, vol: 0.6, pitch: 1.4, dur: 0.6 }); }
+        if (p.fuse < 0.8 && !p.panic) { p.panic = true; this.audio.chickenScream({ pos: p.pos, vol: 0.8, pitch: 1.3, dur: 0.6 }); }
         if (p.fuse <= 0) {
           const at = p.pos.clone().add(new THREE.Vector3(0, 0.2, 0));
           this.explode(at, 0.95, 3.4, { source: 'chicken' });
@@ -942,7 +930,7 @@ class Game {
       this.duel.damage(boh.b, dmg * (boh.head ? 1.5 : 1), 'projétil', point);
       boh.b.vel.addScaledVector(dir, p.type === 'wreck' ? 13 : p.type === 'cannonball' ? 9 : 1.5); boh.b.knockT = p.type === 'wreck' ? 0.8 : 0.4;
       if (p.type === 'wreck') { boh.b.vel.y += 3; boh.b.onGround = false; p.vel.multiplyScalar(0.6); p.pos.copy(point).addScaledVector(dir, 0.9); this.shake(0.4); this.audio.play('bigimpact', { pos: point, vol: 1, rate: 0.8 }); return; }
-      if (p.type === 'chicken') { this.audio.squeak({ pos: point, vol: 0.6 }); p.vel.multiplyScalar(-0.4); p.pos.copy(point).addScaledVector(dir, -0.15); return; }
+      if (p.type === 'chicken') { this.audio.cluck({ pos: point, vol: 0.6, short: true, pitch: 1.2 }); p.vel.multiplyScalar(-0.4); p.pos.copy(point).addScaledVector(dir, -0.15); return; }
       if (p.type === 'cannonball') { p.vel.multiplyScalar(0.7); p.pos.copy(point).addScaledVector(dir, 0.6); this.shake(0.3); this.audio.play('bigimpact', { pos: point, vol: 1 }); return; }
       p.vel.multiplyScalar(-0.25); p.pos.copy(point).addScaledVector(dir, -0.1);
       if (p.type !== 'grenade') p.dead = true;
@@ -978,7 +966,7 @@ class Game {
         p.vel.multiplyScalar(floor ? 0.82 : 0.55);
         if (normal.y > 0.5 && Math.random() < 0.5) { p.vel.y += R(1.5, 3); p.vel.x += R(-1.5, 1.5); p.vel.z += R(-1.5, 1.5); }
         p.pos.copy(point).addScaledVector(normal, 0.1);
-        if (speed > 2 && this.sndBudget < 6) { this.sndBudget++; this.audio.squeak({ pos: point, vol: Math.min(0.6, 0.2 + speed / 20) }); }
+        if (speed > 2 && this.sndBudget < 6) { this.sndBudget++; this.audio.cluck({ pos: point, vol: Math.min(0.7, 0.25 + speed / 20), short: true, pitch: 1.1 + Math.random() * 0.2 }); }
         p.spin.set(R(-8, 8), R(-8, 8), R(-8, 8));
         return;
       }
@@ -1188,21 +1176,30 @@ class Game {
     this.physics.blast(point, 6 * k, 2.5, null);
     this.shake(0.25 + k * 0.3); this.haptic(0.4 + k * 0.4);
   }
+  // full-screen white flash that fades out (mini-nuke)
+  screenFlash() {
+    let el = this._flashEl;
+    if (!el) { el = this._flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:50;transition:opacity 1.4s ease-out'; document.body.appendChild(el); }
+    el.style.transition = 'none'; el.style.opacity = '0.95';
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'opacity 1.4s ease-out'; el.style.opacity = '0'; }));
+  }
   // mini-nuke: a big explosion plus a mushroom cloud
   nukeBlast(pos) {
-    this.explode(pos, 2.0, 5.2, { source: 'nuke' });
+    this.explode(pos, 2.2, 6.0, { source: 'nuke' });
     const fx = this.fx, fq = this.q.fx || 0.75;
-    fx.flashSprite(pos, 40, [1, 1, 0.9], 0.3);
-    fx.light(pos, 300, 1.2, 0xfff0c0);
-    fx.shockwave(pos, 22, 1.2);
     const gh = this.terrain.heightAt(pos.x, pos.z);
-    // stem and cap
-    for (let i = 0; i < 26 * fq; i++) { const y = R(0, 9); fx.fireball(new THREE.Vector3(pos.x + R(-0.8, 0.8), gh + y, pos.z + R(-0.8, 0.8)), { vx: 0, vy: R(2, 5), vz: 0, s0: 1.5, s1: R(3, 5), life: R(1.2, 2.2), drag: 1 }); }
-    for (let i = 0; i < 30 * fq; i++) { const a = R(0, Math.PI * 2), r = R(1, 4); fx.smoke(new THREE.Vector3(pos.x + Math.cos(a) * r, gh + R(8, 12), pos.z + Math.sin(a) * r), { dark: R(0.25, 0.5), vx: Math.cos(a) * R(1, 3), vy: R(1, 3), vz: Math.sin(a) * R(1, 3), s0: 3, s1: R(7, 11), life: R(6, 10), a: 0.7, drag: 0.8, spread: 1 }); }
-    for (let i = 0; i < 24 * fq; i++) { const a = i / (24 * fq) * Math.PI * 2; fx.dust(new THREE.Vector3(pos.x + Math.cos(a) * 2, gh + 0.3, pos.z + Math.sin(a) * 2), [0.6, 0.55, 0.47], { vx: Math.cos(a) * R(12, 18), vz: Math.sin(a) * R(12, 18), vy: R(0.2, 1), a: 0.55, s1: R(5, 8), drag: 1.5, life: R(3, 5) }); }
-    this.audio.play('cannon', { pos, idx: 0, vol: 1, rate: 0.5, reverb: 1, ref: 30 });
-    this.audio.thump(2, { pos });
-    this.later(0.5, () => this.audio.collapse(1.4, { pos, vol: 0.9 }));
+    const ground = new THREE.Vector3(pos.x, gh, pos.z);
+    fx.flashSprite(pos, 70, [1, 1, 0.92], 0.45);
+    fx.light(pos, 500, 1.6, 0xfff0c0);
+    fx.shockwave(pos, 30, 1.4);
+    this.screenFlash();
+    fx.mushroom(ground, 1.4);
+    // fire and smoke particles on top of the cloud meshes
+    for (let i = 0; i < 18 * fq; i++) fx.fireball(new THREE.Vector3(pos.x + R(-1.5, 1.5), gh + R(0, 3), pos.z + R(-1.5, 1.5)), { vx: R(-2, 2), vy: R(3, 7), vz: R(-2, 2), s0: 2, s1: R(4, 6), life: R(1, 1.8), drag: 1 });
+    for (let i = 0; i < 28 * fq; i++) { const a = i / (28 * fq) * Math.PI * 2; fx.dust(new THREE.Vector3(pos.x + Math.cos(a) * 2, gh + 0.3, pos.z + Math.sin(a) * 2), [0.6, 0.55, 0.47], { vx: Math.cos(a) * R(14, 22), vz: Math.sin(a) * R(14, 22), vy: R(0.2, 1), a: 0.55, s1: R(6, 9), drag: 1.4, life: R(3, 5) }); }
+    if (this.terrain.heightAt(pos.x, pos.z) > pos.y - 0.6) this.terrain.crater(pos.x, pos.z, 2.6, 0.6);
+    this.audio.nukeBoom({ pos });
+    this.shake(1.2); this.haptic(1.6);
     this.toast('MINI-NUKE!');
     this.slowmo(0.3, 1.2);
   }

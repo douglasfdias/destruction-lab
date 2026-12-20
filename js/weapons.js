@@ -883,33 +883,45 @@ class AssaultRifle extends SMG {
   constructor(game) {
     super(game, { id: 'fuzil', name: 'Fuzil de assalto', level: 3, hint: 'Segure para rajada (coice forte!)' });
     this.cfg = { cool: 0.1, dmg: 30, force: 3.2, kind: 'ar', bloom: 0.11, spread: 0.04, rec: 0.009, recH: 0.008, kick: 0.09, flash: 3 };
-    // swap the SMG's model for a longer rifle with a curved mag, carry handle and solid stock
+    // swap the SMG's model for an AK-47: wooden stock, grip and handguards, stamped black receiver,
+    // gas tube over the barrel, tall front sight, slanted muzzle brake and the curved "banana" magazine
     this.model.remove(this.gun);
     const g = this.gun = new THREE.Group();
-    const OD = 0x4a4f3c;
-    g.add(box(0.05, 0.065, 0.3, GUNMETAL, 0, 0.03, -0.06, { m: 0.55, r: 0.45 }));
-    g.add(box(0.055, 0.055, 0.22, OD, 0, 0.03, -0.3, { r: 0.8 }));                       // handguard
-    g.add(cyl(0.011, 0.011, 0.2, 0x1a1b1f, 0, 0.035, -0.5, 'z', { m: 0.7, r: 0.35 }));   // barrel
-    g.add(box(0.02, 0.03, 0.03, 0x1a1b1f, 0, 0.035, -0.6));                              // flash hider
-    g.add(box(0.012, 0.05, 0.012, 0x1a1b1f, 0, 0.075, -0.38));                           // front sight
-    g.add(box(0.02, 0.03, 0.14, 0x1f2125, 0, 0.085, -0.05));                             // carry handle
-    const grip = box(0.038, 0.1, 0.05, 0x1f2125, 0, -0.04, 0.04); grip.rotation.x = -0.25; g.add(grip);
-    g.add(box(0.045, 0.08, 0.2, OD, 0, 0.0, 0.18, { r: 0.8 }));                          // stock
+    const WOOD = 0xa4542a, WOODD = 0x7a3a1c, STEEL = 0x24262b, STEEL2 = 0x3a3d44;
+    const wood = { r: 0.55, m: 0.05 }, steel = { m: 0.6, r: 0.45 };
+    g.add(box(0.046, 0.06, 0.3, STEEL, 0, 0.028, -0.05, steel));                          // receiver
+    const cover = box(0.042, 0.022, 0.27, STEEL2, 0, 0.066, -0.06, steel); g.add(cover);    // dust cover
+    g.add(box(0.03, 0.022, 0.045, STEEL, 0, 0.07, -0.215, steel));                         // rear sight block
+    g.add(box(0.056, 0.048, 0.19, WOOD, 0, 0.022, -0.3, wood));                            // lower handguard
+    g.add(box(0.058, 0.006, 0.19, WOODD, 0, 0.008, -0.3, wood));                           // groove line
+    g.add(box(0.036, 0.026, 0.16, WOOD, 0, 0.064, -0.3, wood));                            // upper handguard (gas tube cover)
+    g.add(cyl(0.009, 0.009, 0.12, STEEL2, 0, 0.062, -0.44, 'z', steel));                   // gas tube
+    g.add(box(0.03, 0.03, 0.03, STEEL, 0, 0.05, -0.5, steel));                             // gas block
+    g.add(cyl(0.01, 0.01, 0.26, 0x1a1b1f, 0, 0.03, -0.52, 'z', steel));                    // barrel
+    g.add(box(0.026, 0.026, 0.032, STEEL, 0, 0.045, -0.615, steel));                       // front sight base
+    g.add(box(0.012, 0.05, 0.012, STEEL, 0, 0.078, -0.615, steel));                        // front sight post
+    const brake = box(0.024, 0.024, 0.045, STEEL, 0, 0.03, -0.67, steel); brake.rotation.y = 0.08; g.add(brake); // slanted muzzle brake
+    const tg = box(0.006, 0.006, 0.07, STEEL, 0, -0.03, -0.06); g.add(tg);                 // trigger guard
+    const grip = box(0.036, 0.1, 0.046, WOODD, 0, -0.05, 0.035, wood); grip.rotation.x = -0.32; g.add(grip);
+    const stock = box(0.042, 0.068, 0.24, WOOD, 0, -0.012, 0.2, wood); stock.rotation.x = 0.13; g.add(stock);
+    const butt = box(0.046, 0.085, 0.02, 0x1a1a1a, 0, -0.03, 0.32); butt.rotation.x = 0.13; g.add(butt);
+    // banana magazine: segments bending forward
     this.mag = new THREE.Group();
-    const m1 = box(0.03, 0.08, 0.045, 0x15171a, 0, 0, 0); const m2 = box(0.03, 0.07, 0.045, 0x15171a, 0, -0.065, -0.012); m2.rotation.x = 0.3;
-    this.mag.add(m1, m2); this.mag.position.set(0, -0.075, -0.1); g.add(this.mag);
-    this.bolt = box(0.014, 0.014, 0.03, 0xb8bcc4, 0.03, 0.05, -0.02, { m: 0.8, r: 0.3 }); g.add(this.bolt);
-    this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.035, -0.62); g.add(this.muzzle);
-    const rh = arm(1); rh.position.set(0, -0.06, 0.08); rh.rotation.x = 0.25; g.add(rh);
-    this.left = arm(-1); this.left.position.set(-0.03, -0.035, -0.28); this.left.rotation.set(0.15, 0.3, 0.2); g.add(this.left);
+    const MAG = 0x5a2c16, segs = [[0, 0, 0, 0], [0.002, -0.05, -0.012, 0.22], [0.004, -0.096, -0.034, 0.44], [0.006, -0.136, -0.066, 0.66]];
+    for (const [, y, z, rx] of segs) { const m = box(0.03, 0.055, 0.05, MAG, 0, y, z, { r: 0.6 }); m.rotation.x = rx; this.mag.add(m); }
+    this.mag.position.set(0, -0.075, -0.115); g.add(this.mag);
+    this.bolt = box(0.022, 0.012, 0.018, 0xb8bcc4, 0.03, 0.045, -0.02, { m: 0.8, r: 0.3 }); g.add(this.bolt); // charging handle (right)
+    this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.03, -0.7); g.add(this.muzzle);
+    const rh = arm(1); rh.position.set(0, -0.06, 0.08); rh.rotation.x = 0.3; g.add(rh);
+    this.left = arm(-1); this.left.position.set(-0.03, -0.035, -0.3); this.left.rotation.set(0.15, 0.3, 0.2); g.add(this.left);
     this.model.add(g);
     this.base.set(0.18, -0.15, -0.3);
   }
   shotSound() {
     const a = this.game.audio;
-    a.play('gunsharp', { vol: 0.7, rate: 1.05, rateJitter: 0.06, reverb: 0.4 });
-    a.play('pistol', { vol: 0.5, rate: 0.9, rateJitter: 0.05 });
-    if (this.burst % 3 === 1) a.play('heavyshot', { vol: 0.25, rate: 1.5, reverb: 0.3 });
+    a.play('gunsharp', { vol: 0.65, rate: 0.88, rateJitter: 0.05, reverb: 0.45 });
+    a.play('heavyshot', { vol: 0.45, rate: 1.35, rateJitter: 0.05, reverb: 0.35 });
+    a.play('pistol', { vol: 0.35, rate: 0.8, rateJitter: 0.05 });
   }
 }
 
@@ -942,9 +954,9 @@ class ChickenBomb extends Weapon {
   prep() {
     this.status = 'Pegando a galinha…';
     this.chick.visible = true;
-    this.play('fetch', 0.7, () => { this.ready = true; this.status = this.hint; }, [[0.45, () => this.game.audio.squeak({ vol: 0.35 })]]);
+    this.play('fetch', 0.7, () => { this.ready = true; this.status = this.hint; }, [[0.3, () => this.game.audio.cluck({ vol: 0.65 })]]);
   }
-  down() { super.down(); if (!this.ready || this.anim) return; this.charge = 0; this.status = 'Apertando a galinha…'; this.game.audio.squeak({ vol: 0.3, pitch: 0.8 }); }
+  down() { super.down(); if (!this.ready || this.anim) return; this.charge = 0; this.status = 'Apertando a galinha…'; this.game.audio.cluck({ vol: 0.55, short: true, pitch: 1.15 }); }
   up() {
     const was = this.isDown; super.up();
     if (!was || !this.ready || this.anim) return;
@@ -957,7 +969,7 @@ class ChickenBomb extends Weapon {
       g.spawnProjectile('chicken', p, v, { fuse: 2.6 });
       g.onFired(this);
       g.audio.play('whoosh', { vol: 0.45, rate: 1.1 });
-      g.audio.squeak({ vol: 0.5, pitch: 1.2, dur: 0.35 });
+      g.audio.chickenScream({ vol: 0.85 });
       this.chick.visible = false; this.charge = 0;
     }]]);
   }
@@ -1010,7 +1022,7 @@ class TeslaGun extends Weapon {
     if (!this.ready || this.anim) return;
     this.charge = 0; this.status = 'Carregando…';
     this.stopLoops();
-    this.hum = this.game.audio.hiss({ freq: 300, q: 6, vol: 0.12 });
+    this.hum = this.game.audio.teslaCharge({ vol: 0.5 });
   }
   up() {
     const was = this.isDown; super.up();
@@ -1035,7 +1047,7 @@ class TeslaGun extends Weapon {
   pose(dt) {
     if (this.isDown && this.ready && !this.anim) {
       this.charge = Math.min(1, this.charge + dt / 0.8);
-      if (this.hum) this.hum.set(300 + this.charge * 700, 0.1 + this.charge * 0.12);
+      if (this.hum) this.hum.set(this.charge);
       this.status = this.charge >= 1 ? 'CARGA MÁXIMA! Solte!' : `Carregando… ${Math.round(this.charge * 100)}%`;
       if (Math.random() < this.charge * 0.5) {
         const p = this.muzzleWorld();
@@ -1153,21 +1165,98 @@ class WreckingBall extends Weapon {
   }
 }
 
+// ---------------- radioactive look: trefoil and hazard stripes (canvas textures, made once) ----------------
+let _radTex = null, _stripeTex = null;
+function radTexture() {
+  if (_radTex) return _radTex;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const x = cv.getContext('2d'), c = 64;
+  x.fillStyle = '#ffd21f'; x.beginPath(); x.arc(c, c, 62, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#111'; x.lineWidth = 6; x.strokeStyle = '#111'; x.beginPath(); x.arc(c, c, 59, 0, Math.PI * 2); x.stroke();
+  for (let i = 0; i < 3; i++) {          // three blades, 60 degrees each, one pointing down
+    const a = Math.PI / 2 + i * Math.PI * 2 / 3;
+    x.beginPath(); x.arc(c, c, 50, a - Math.PI / 6, a + Math.PI / 6); x.arc(c, c, 15, a + Math.PI / 6, a - Math.PI / 6, true); x.closePath(); x.fill();
+  }
+  x.beginPath(); x.arc(c, c, 9, 0, Math.PI * 2); x.fill();
+  _radTex = new THREE.CanvasTexture(cv); _radTex.colorSpace = THREE.SRGBColorSpace; _radTex.anisotropy = 4;
+  return _radTex;
+}
+function stripeTexture() {
+  if (_stripeTex) return _stripeTex;
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 32;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#ffd21f'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#151515';
+  for (let i = -2; i < 10; i++) { x.beginPath(); x.moveTo(i * 16, 32); x.lineTo(i * 16 + 8, 32); x.lineTo(i * 16 + 24, 0); x.lineTo(i * 16 + 16, 0); x.closePath(); x.fill(); }
+  _stripeTex = new THREE.CanvasTexture(cv); _stripeTex.colorSpace = THREE.SRGBColorSpace; _stripeTex.wrapS = THREE.RepeatWrapping; _stripeTex.repeat.set(2, 1);
+  return _stripeTex;
+}
+// a round radioactive sticker facing `normal`, centred at (x, y, z)
+function radDecal(r, x, y, z, normal) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshStandardMaterial({ map: radTexture(), roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.position.set(x, y, z); m.lookAt(x + normal[0], y + normal[1], z + normal[2]);
+  return m;
+}
+// cartoon "Fat Man" bomb: yellow egg, radioactive stickers, box tail, red nose with a blinking light
+function nukeModel(s = 1) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 20, 14), M(0xffc531, { r: 0.4, m: 0.15 })); body.scale.set(1, 1, 1.35); g.add(body);
+  g.add(cyl(0.2 * s, 0.2 * s, 0.035 * s, 0x1a1a1a, 0, 0, -0.17 * s, 'z', undefined, 20));                   // seam band
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.1 * s, 14, 10), M(0xd8392b, { r: 0.4 })); nose.scale.set(1, 1, 0.7); nose.position.z = -0.27 * s; g.add(nose);
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.032 * s, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3020 })); light.position.z = -0.335 * s; g.add(light);
+  g.userData.light = light;
+  for (const sx of [-1, 1]) g.add(radDecal(0.12 * s, sx * 0.214 * s, 0, 0.03 * s, [sx, 0, 0]));
+  g.add(radDecal(0.12 * s, 0, 0.214 * s, 0.03 * s, [0, 1, 0]));
+  // box tail (square shroud) with crossed fins
+  const T = 0x2a2c31, tz = 0.4 * s, w = 0.36 * s, d = 0.15 * s, th = 0.012 * s;
+  g.add(box(w, th, d, T, 0, w / 2, tz), box(w, th, d, T, 0, -w / 2, tz), box(th, w, d, T, w / 2, 0, tz), box(th, w, d, T, -w / 2, 0, tz));
+  for (const a of [Math.PI / 4, -Math.PI / 4]) { const f = box(w * 1.38, th, d * 1.3, T, 0, 0, tz - 0.03 * s); f.rotation.z = a; g.add(f); }
+  g.add(cyl(0.12 * s, 0.05 * s, 0.14 * s, 0xe0aa20, 0, 0, 0.3 * s, 'z', { r: 0.5 }));                       // tail cone
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+// a real anvil: flat face with a heel, waist and flared feet (extruded side profile) and a conical horn
+function anvilModel(s = 1) {
+  const g = new THREE.Group();
+  const mat = M(0x3a3d44, { m: 0.85, r: 0.38 }), face = M(0x8d929b, { m: 0.95, r: 0.22 });
+  const sh = new THREE.Shape();
+  const P = [[-0.32, 0.3], [0.46, 0.3], [0.46, 0.15], [0.2, 0.11], [0.12, 0.04], [0.11, -0.08], [0.2, -0.17], [0.32, -0.21], [0.32, -0.3], [-0.32, -0.3], [-0.32, -0.21], [-0.2, -0.17], [-0.11, -0.08], [-0.12, 0.04], [-0.2, 0.12], [-0.32, 0.17]];
+  sh.moveTo(P[0][0] * s, P[0][1] * s); for (const [x, y] of P.slice(1)) sh.lineTo(x * s, y * s); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.3 * s, bevelEnabled: true, bevelThickness: 0.015 * s, bevelSize: 0.015 * s, bevelSegments: 1 });
+  geo.translate(0, 0, -0.15 * s);
+  g.add(new THREE.Mesh(geo, mat));
+  // polished working face on top, the hardy hole near the heel
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.76 * s, 0.012 * s, 0.31 * s), face); top.position.set(0.07 * s, 0.312 * s, 0); g.add(top);
+  g.add(box(0.05 * s, 0.014 * s, 0.05 * s, 0x111111, 0.36 * s, 0.316 * s, 0));
+  // horn: a cone tapering out of the front, a bit flattened
+  const horn = new THREE.Mesh(new THREE.ConeGeometry(0.15 * s, 0.42 * s, 16), mat);
+  horn.rotation.z = Math.PI / 2; horn.position.set(-0.52 * s, 0, 0);
+  const hg = new THREE.Group(); hg.add(horn); hg.scale.y = 0.72; hg.position.y = 0.23 * s; g.add(hg);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+export { nukeModel, anvilModel, radDecal, stripeTexture };
+
 // ---------------- 14. Mini-nuke ----------------
 class MiniNuke extends Weapon {
   constructor(game) {
     super(game, { id: 'nuke', name: 'Mini-nuke', level: 5, hint: 'Toque para lançar. Só 1 por partida no duelo!' });
     const g = this.gun = new THREE.Group();
-    g.add(cyl(0.085, 0.085, 0.7, 0x5c6650, 0, 0, -0.15, 'z', { r: 0.7 }));
-    g.add(cyl(0.095, 0.095, 0.06, 0xffc531, 0, 0, -0.5, 'z', { r: 0.5 }));
-    g.add(cyl(0.095, 0.095, 0.06, 0x1a1a1a, 0, 0, 0.2, 'z'));
+    g.add(cyl(0.085, 0.085, 0.7, 0x5c6650, 0, 0, -0.15, 'z', { r: 0.7 }, 20));
+    // hazard-striped bands at both ends, a glowing green ring at the mouth
+    const band = (z, len) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, len, 24, 1, true), new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.5 })); b.rotation.x = Math.PI / 2; b.position.z = z; return b; };
+    g.add(band(-0.46, 0.1), band(0.16, 0.06));
+    g.add(cyl(0.095, 0.095, 0.03, 0x1a1a1a, 0, 0, 0.2, 'z'));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.012, 8, 24), new THREE.MeshBasicMaterial({ color: 0x7dff4a })); ring.position.z = -0.505; g.add(ring);
+    this.ring = ring;
+    // radioactive stickers where the camera sees the tube (top and left side)
+    g.add(radDecal(0.055, -0.062, 0.062, -0.12, [-0.7, 0.7, 0]), radDecal(0.055, -0.062, 0.062, -0.3, [-0.7, 0.7, 0]));
+    g.add(radDecal(0.05, 0, 0.088, 0.04, [0, 1, 0]));
     g.add(box(0.03, 0.1, 0.04, 0x1a1a1a, 0, -0.12, -0.05));
-    this.bomb = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), M(0xffc531, { r: 0.45 })); body.scale.set(1, 1, 1.4); this.bomb.add(body);
-    this.bomb.add(cyl(0.071, 0.071, 0.025, 0x1a1a1a, 0, 0, 0, 'z'));
-    this.bomb.position.set(0, 0, -0.52);
+    g.add(box(0.025, 0.05, 0.03, 0x1a1a1a, 0, 0.1, -0.2));        // sight post
+    this.bomb = nukeModel(0.32);
+    this.bomb.position.set(0, 0, -0.56);
     g.add(this.bomb);
-    this.muzzle.position.set(0, 0, -0.55); g.add(this.muzzle);
+    this.muzzle.position.set(0, 0, -0.62); g.add(this.muzzle);
     const rh = arm(1); rh.position.set(0, -0.14, 0.0); rh.rotation.x = 0.4; g.add(rh);
     const lh = arm(-1); lh.position.set(-0.05, -0.09, -0.3); lh.rotation.set(0.3, 0.2, 0); g.add(lh);
     this.model.add(g);
@@ -1205,7 +1294,9 @@ class MiniNuke extends Weapon {
     this.play('reload', 2.4, () => this.prep());
   }
   pose() {
-    const a = this.anim;
+    const a = this.anim, t = performance.now() / 1000;
+    this.ring.material.color.setRGB(0.3 + 0.2 * Math.sin(t * 5), 0.85 + 0.15 * Math.sin(t * 5), 0.25);
+    if (this.bomb.userData.light) this.bomb.userData.light.visible = (t * 2.5) % 1 < 0.5;
     this.gun.rotation.set(0, 0, 0); this.gun.position.set(0, 0, 0);
     if (a && a.name === 'arm') { const t = easeOut(a.t / 0.7); this.gun.rotation.z = (1 - t) * 0.8; this.gun.position.y = -(1 - t) * 0.3; }
     if (a && a.name === 'reload') { const t = a.t / a.dur; this.gun.rotation.x = pulse(t, 0, 1) * 0.3; }
