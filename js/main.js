@@ -584,10 +584,14 @@ class Game {
     const b = this.physics.spawnChunk(taken);
     this.addMoney(val, ctr);
     if (cells.length > 25) {
-      this.audio.play('creak', { pos: ctr, vol: Math.min(1, 0.3 + cells.length / 200), rate: R(0.6, 0.9) });
+      // heavy, low collapse (synthetic layers) instead of the old high creak / slowed-down rubble that screeched
+      const pw = Math.min(2, cells.length / 150);
+      this.audio.collapse(pw, { pos: ctr });
+      if (cells.length > 60) this.audio.play('creak', { pos: ctr, idx: 2, vol: Math.min(0.8, 0.3 + cells.length / 300), rate: R(0.9, 1.05), lowpass: 1400 });
       if (cells.length > 120) {
-        this.audio.play('rubble', { pos: ctr, vol: 1, rate: 0.6, delay: 0.25 });
-        this.later(0.9, () => this.audio.play('rubble', { pos: ctr, vol: 1, rate: 0.5 }));
+        this.audio.play('bigimpact', { pos: ctr, idx: 0, vol: 0.9, rate: R(0.85, 0.95), delay: 0.25, lowpass: 2500 });
+        this.audio.play('rubble', { pos: ctr, vol: 0.4, rate: R(0.9, 1), delay: 0.3, lowpass: 1600 });
+        this.later(0.9, () => this.audio.collapse(pw * 0.6, { pos: ctr, vol: 0.8 }));
         if (!this.collapsedToast || cells.length > 400) { this.toast(cells.length > 400 ? 'DESABAMENTO TOTAL!' : 'DESABANDO!'); this.collapsedToast = true; }
         this.slowmo(0.45, 0.6);
       }
@@ -605,8 +609,9 @@ class Game {
     this._lastCrumble = now;
     const h = this.layout.house;
     const p = new THREE.Vector3((h.x0 + h.x1) / 2, j * VOX, (h.z0 + h.z1) / 2);
-    this.audio.play('creak', { pos: p, vol: 0.9, rate: R(0.5, 0.75) });
-    this.audio.play('crumble', { pos: p, vol: 0.6, rate: 0.7 });
+    this.audio.groan({ pos: p, vol: 0.9 });
+    this.audio.play('creak', { pos: p, idx: 2, vol: 0.6, rate: R(0.9, 1.05), lowpass: 1400 });
+    this.audio.play('crumble', { pos: p, vol: 0.35, rate: R(0.9, 1), lowpass: 1800, delay: 0.3 });
     this.toast('A ESTRUTURA ESTÁ CEDENDO…');
     this.shake(0.15); this.haptic(0.3);
   }
@@ -621,7 +626,7 @@ class Game {
       if (m === MAT.GLASS) { this.audio.play(fr.n > 3 ? 'glassbreak' : 'glasshit', { pos: p, vol: Math.min(1, 0.5 + fr.n * 0.08) }); if (fr.n > 4) this.later(R(0.2, 0.4), () => this.audio.play('glassfall', { pos: p, vol: 0.6 })); }
       else if (m === MAT.WOOD || m === MAT.TRIM) this.audio.play('woodbreak', { pos: p, vol });
       else if (m === MAT.METAL) this.audio.play('metalfall', { pos: p, vol });
-      else this.audio.play(fr.n > 6 ? 'rubble' : 'crumble', { pos: p, vol, rate: fr.n > 20 ? 0.75 : 1 });
+      else this.audio.play(fr.n > 6 ? 'rubble' : 'crumble', { pos: p, vol: fr.n > 6 ? vol * 0.75 : vol, rate: R(0.9, 1.05), lowpass: fr.n > 20 ? 1800 : fr.n > 6 ? 2600 : 4500 });
       played++;
     }
     this.frameRemovals.clear();
@@ -634,8 +639,13 @@ class Game {
         const b = e.b;
         const big = b.kind === 'chunk' ? b.pieces.length : 1;
         if (b.kind === 'chunk' && e.speed > 3) {
-          if (this.sndBudget < 6) { this.sndBudget++; this.audio.play(big > 30 ? 'rubble' : 'crumble', { pos: b.pos, vol: Math.min(1, 0.25 + big / 60 + e.speed / 20), rate: big > 60 ? 0.65 : 0.9 }); }
-          if (big > 30) { this.audio.thump(Math.min(1.2, big / 150), { pos: b.pos }); const d = b.pos.distanceTo(this.camera.position); this.shake(Math.min(0.5, big / 300 * 18 / (d + 6))); this.haptic(Math.min(0.9, big / 200)); }
+          if (this.sndBudget < 6) {
+            this.sndBudget++;
+            // a big piece landing: the low collapse (it has its own sub thump); small ones: a muffled crumble
+            if (big > 30) this.audio.collapse(Math.min(1.6, big / 130) * Math.min(1, 0.4 + e.speed / 10), { pos: b.pos });
+            else this.audio.play('crumble', { pos: b.pos, vol: Math.min(1, 0.25 + big / 60 + e.speed / 20), rate: R(0.9, 1.05), lowpass: 2600 });
+          }
+          if (big > 30) { const d = b.pos.distanceTo(this.camera.position); this.shake(Math.min(0.5, big / 300 * 18 / (d + 6))); this.haptic(Math.min(0.9, big / 200)); }
           if (this.duel && big > 3) this.duel.crush(b, e.speed);
           // crush whatever it lands on
           if (e.cell >= 0 && this.world.mat[e.cell]) {
@@ -967,7 +977,7 @@ class Game {
       cost += Math.min(hp, MATS[m].hp) * 1.1;
       this.world.damageCell(c, hp + 1, { cause: 'kinetic', vel: v.clone().add(new THREE.Vector3(R(-2, 2), R(0, 3), R(-2, 2))) });
     }
-    if (cost > 0 && this.sndBudget < 7) { this.sndBudget++; this.audio.play('crumble', { pos: point, vol: 1, rate: 0.8 }); this.audio.play('bigimpact', { pos: point, vol: 0.6, rate: 0.9 }); }
+    if (cost > 0 && this.sndBudget < 7) { this.sndBudget++; this.audio.play('crumble', { pos: point, vol: 0.8, rate: 0.95, lowpass: 2400 }); this.audio.play('bigimpact', { pos: point, vol: 0.6, rate: 0.9 }); }
     return cost;
   }
 
@@ -1073,7 +1083,7 @@ class Game {
     this.audio.play('explosion', { pos, vol: 1, rate: 1.05 - P * 0.15, reverb: 0.8, ref: 14 });
     if (P >= 1.2) this.audio.play('cannon', { pos, vol: 0.9, rate: 0.55, idx: 1, reverb: 0.6, ref: 14 });
     this.audio.thump(P * 1.1, { pos });
-    if (destroyedN > 6) this.later(R(0.25, 0.5), () => this.audio.play('rubble', { pos, vol: Math.min(1, 0.4 + destroyedN / 60), rate: R(0.7, 0.95) }));
+    if (destroyedN > 6) this.later(R(0.25, 0.5), () => this.audio.play('rubble', { pos, vol: Math.min(0.8, 0.3 + destroyedN / 70), rate: R(0.9, 1.05), lowpass: 2200 }));
     if (glassN > 3) this.later(R(0.05, 0.2), () => this.audio.play('glassbreak', { pos, vol: 0.9 }));
     // --- feel
     const fall = Math.min(1, 22 / (dist + 6));

@@ -157,6 +157,148 @@ export class Audio {
     o.start(t); o.stop(t + 1.4 + power * 0.5);
   }
 
+  // shared noise: brown (deep rumble) and white (grains), made once
+  _noise() {
+    if (this._brown) return;
+    const c = this.ctx, sr = c.sampleRate;
+    this._brown = c.createBuffer(1, sr * 4, sr);
+    const b = this._brown.getChannelData(0);
+    let last = 0, peak = 0;
+    for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last; peak = Math.max(peak, Math.abs(last)); }
+    for (let i = 0; i < b.length; i++) b[i] /= peak;
+    this._white = c.createBuffer(1, sr, sr);
+    const w = this._white.getChannelData(0);
+    for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+  }
+  // where a positional synthetic layer starts, how loud it is and its pan: [delay, vol, pan]
+  _spatial(opts, ref = 10) {
+    let delay = opts.delay || 0, vol = 1, pan = 0;
+    if (opts.pos) {
+      const dx = opts.pos.x - this.listener.x, dy = opts.pos.y - this.listener.y, dz = opts.pos.z - this.listener.z;
+      const d = Math.hypot(dx, dy, dz);
+      delay += d / SPEED_OF_SOUND;
+      vol = Math.min(1, ref / Math.max(ref, d)) ** 0.7;
+      const rx = -this.listener.fz, rz = this.listener.fx;
+      pan = Math.max(-0.7, Math.min(0.7, (dx * rx + dz * rz) / Math.max(1, d)));
+    }
+    return [delay, vol, pan];
+  }
+  _out(node, vol, pan, rv) {
+    const c = this.ctx, g = c.createGain();
+    g.gain.value = vol;
+    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; node.connect(p).connect(g); } else node.connect(g);
+    g.connect(this.master);
+    if (rv > 0) { const r = c.createGain(); r.gain.value = rv; g.connect(r).connect(this.reverb); }
+    return g;
+  }
+
+  // a building (or a big piece of one) coming down: heavy and low, no screech. Layers, all synthetic:
+  // sub thump + a deep brown-noise rumble that "rolls" (uneven swells) + a low crunch band + a shower of short
+  // stone/concrete knocks (260 Hz–2 kHz) that thins out. power ~0.3 (a chunk of a wall) .. 2 (the whole house)
+  collapse(power = 1, opts = {}) {
+    if (!this.ready || this.muted) return;
+    if (!opts.pos && this.ctxPos) opts = { ...opts, pos: this.ctxPos };
+    const c = this.ctx;
+    // the phone can't take many of these at once: keep at most 3 running, close ones merge into the louder
+    const now = c.currentTime;
+    this._coll = (this._coll || []).filter(t => t > now);
+    if (this._coll.length >= 3 || (this._lastColl && now - this._lastColl < 0.12 && power < 1)) { this.thump(Math.min(1, power * 0.6), opts); return; }
+    this._lastColl = now;
+    this._noise();
+    const P = Math.max(0.2, Math.min(2, power));
+    const [delay, sv, pan] = this._spatial(opts, 12);
+    const vol = sv * (opts.vol != null ? opts.vol : 1);
+    if (vol < 0.01) return;
+    const t0 = now + delay, dur = 1.1 + P * 1.5;
+    this._coll.push(t0 + dur);
+    // sub
+    this.thump(Math.min(1.3, 0.45 + P * 0.5), opts);
+    // rumble: brown noise, two lowpasses, rolling swells
+    const rs = c.createBufferSource(); rs.buffer = this._brown; rs.loop = true;
+    const l1 = c.createBiquadFilter(); l1.type = 'lowpass'; l1.frequency.value = 260 + P * 60; l1.Q.value = 0.6;
+    const l2 = c.createBiquadFilter(); l2.type = 'lowpass'; l2.frequency.value = 520; l2.Q.value = 0.5;
+    const rg = c.createGain(); rg.gain.value = 0;
+    rs.connect(l1).connect(l2).connect(rg);
+    this._out(rg, vol * Math.min(1, 0.5 + P * 0.35), pan, 0.35);
+    rg.gain.setValueAtTime(0.0001, t0);
+    rg.gain.linearRampToValueAtTime(1, t0 + 0.06);
+    for (let t = 0.12; t < dur; t += 0.1 + Math.random() * 0.16) {
+      const env = Math.exp(-2.6 * t / dur);
+      rg.gain.linearRampToValueAtTime(env * (0.45 + Math.random() * 0.55), t0 + t);
+    }
+    rg.gain.linearRampToValueAtTime(0, t0 + dur + 0.25);
+    rs.start(t0, Math.random() * 3); rs.stop(t0 + dur + 0.4);
+    // crunch: the mass breaking, a low band that dies sooner
+    const cs = c.createBufferSource(); cs.buffer = this._brown; cs.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 330; bp.Q.value = 0.9;
+    const cg = c.createGain(); cg.gain.value = 0;
+    cs.connect(bp).connect(cg);
+    this._out(cg, vol * 0.7, pan, 0.3);
+    const cd = 0.5 + P * 0.45;
+    cg.gain.setValueAtTime(0.0001, t0);
+    cg.gain.linearRampToValueAtTime(1, t0 + 0.03);
+    cg.gain.exponentialRampToValueAtTime(0.25, t0 + cd * 0.5);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t0 + cd);
+    cs.start(t0, Math.random() * 3); cs.stop(t0 + cd + 0.05);
+    // knocks: short filtered grains, dense at first, thinning out, lower and quieter as they go
+    const n = Math.round(6 + 12 * Math.min(1.5, P));
+    const kb = c.createGain(); kb.gain.value = 1;
+    this._out(kb, vol * 0.8, pan, 0.45);
+    for (let i = 0; i < n; i++) {
+      const u = Math.random(), t = 0.02 + dur * 0.8 * Math.pow(u, 1.6);
+      const len = 0.025 + Math.random() * 0.05;
+      const s = c.createBufferSource(); s.buffer = this._white;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 260 + Math.random() * (1900 - 1100 * u); f.Q.value = 1.4;
+      const g = c.createGain();
+      const a = (0.35 + Math.random() * 0.65) * (1 - 0.6 * u);
+      g.gain.setValueAtTime(0.0001, t0 + t);
+      g.gain.exponentialRampToValueAtTime(a, t0 + t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + len);
+      s.connect(f).connect(g).connect(kb);
+      s.start(t0 + t, Math.random() * 0.9); s.stop(t0 + t + len + 0.02);
+    }
+  }
+
+  // a structure straining before it gives way: a low groan (wood/concrete under load), no high creak
+  groan(opts = {}) {
+    if (!this.ready || this.muted) return;
+    if (!opts.pos && this.ctxPos) opts = { ...opts, pos: this.ctxPos };
+    const c = this.ctx;
+    this._noise();
+    const [delay, sv, pan] = this._spatial(opts, 12);
+    const vol = sv * (opts.vol != null ? opts.vol : 1);
+    if (vol < 0.01) return;
+    const t0 = c.currentTime + delay, dur = 1.4 + Math.random() * 0.8;
+    // a rough low tone that bends down: sawtooth through a lowpass, wobbling
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    const f0 = 70 + Math.random() * 30;
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.linearRampToValueAtTime(f0 * 1.12, t0 + dur * 0.3);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.7, t0 + dur);
+    const lfo = c.createOscillator(); lfo.frequency.value = 5 + Math.random() * 4;
+    const lg = c.createGain(); lg.gain.value = f0 * 0.04;
+    lfo.connect(lg).connect(o.frequency);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 2.5;
+    const og = c.createGain();
+    og.gain.setValueAtTime(0.0001, t0);
+    og.gain.linearRampToValueAtTime(0.5, t0 + dur * 0.35);
+    og.gain.linearRampToValueAtTime(0.3, t0 + dur * 0.75);
+    og.gain.linearRampToValueAtTime(0, t0 + dur);
+    o.connect(lp).connect(og);
+    this._out(og, vol * 0.6, pan, 0.4);
+    // grit: brown noise in a low band, swelling with the groan
+    const ns = c.createBufferSource(); ns.buffer = this._brown; ns.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 240; bp.Q.value = 1.2;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.0001, t0);
+    ng.gain.linearRampToValueAtTime(0.8, t0 + dur * 0.5);
+    ng.gain.linearRampToValueAtTime(0, t0 + dur);
+    ns.connect(bp).connect(ng);
+    this._out(ng, vol * 0.5, pan, 0.4);
+    o.start(t0); lfo.start(t0); ns.start(t0, Math.random() * 3);
+    o.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05); ns.stop(t0 + dur + 0.05);
+  }
+
   // filtered-noise hiss (fuse, rocket thrust). returns handle with stop()
   hiss(opts = {}) {
     if (!this.ready || this.muted) return { stop() {}, set() {} };
