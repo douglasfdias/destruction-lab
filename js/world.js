@@ -122,6 +122,12 @@ export class World {
     this.crumbling.clear();
     if (layout.mode === 'duel') return this.buildDuel(layout);
     if (layout.scene === 'posto') return this.buildPosto(layout);
+    if (layout.build) {
+      layout.build(this);
+      this.totalHouse = 0; this.removedHouse = 0;
+      for (let c = 0; c < N; c++) if (this.mat[c] && (this.flags[c] & 1)) this.totalHouse++;
+      return;
+    }
     const H = layout.house;
     const i0 = this.ci(H.x0), i1 = this.ci(H.x1) - 1, k0 = this.ck(H.z0), k1 = this.ck(H.z1) - 1;
     const W = i1 - i0 + 1, D = k1 - k0 + 1;

@@ -353,6 +353,7 @@ export class Physics {
 
   // ---------- impulses ----------
   applyImpulse(b, J, point) {
+    if (b.held) return; // fixed in place (or moved by a script) until something lets it go
     if (b.sleeping || b.frozen) { if (b.frozen) { this.unfreeze(b); this._rubbleDirty = true; } b.sleeping = false; b.sleepT = 0; }
     b.vel.addScaledVector(J, b.invMass);
     if (point) {
@@ -404,7 +405,7 @@ export class Physics {
       return false;
     };
     for (const b of this.bodies) if (b.sleeping && near(b)) { b.sleeping = false; b.sleepT = 0; b.contactT = 0; b.age = Math.min(b.age, 5); }
-    for (const b of this.props) if (b.sleeping && !b.dead && near(b)) { b.sleeping = false; b.sleepT = 0; b.contactT = 0; }
+    for (const b of this.props) if (b.sleeping && !b.held && !b.dead && near(b)) { b.sleeping = false; b.sleepT = 0; b.contactT = 0; }
     let any = false;
     for (let i = this.frozen.length - 1; i >= 0; i--) { const b = this.frozen[i]; if (near(b)) { this.unfreeze(b); b.age = 0; any = true; } }
     if (any) this.rebuildRubble();
@@ -414,7 +415,7 @@ export class Physics {
 
   wakeNear(p, r) {
     for (const b of this.bodies) if (b.sleeping && b.pos.distanceToSquared(p) < (r + b.radius) ** 2) { b.sleeping = false; b.sleepT = 0; }
-    for (const b of this.props) if (b.sleeping && b.pos.distanceToSquared(p) < (r + b.radius) ** 2) { b.sleeping = false; b.sleepT = 0; }
+    for (const b of this.props) if (b.sleeping && !b.held && b.pos.distanceToSquared(p) < (r + b.radius) ** 2) { b.sleeping = false; b.sleepT = 0; }
     let any = false;
     for (let i = this.frozen.length - 1; i >= 0; i--) {
       const b = this.frozen[i];

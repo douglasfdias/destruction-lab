@@ -166,8 +166,8 @@
   .bigbtn { height: 56px; padding: 0 28px; border-radius: 14px; border: none; background: var(--y); color: #1a1a1a; font-family: Bungee, sans-serif; font-size: 18px; box-shadow: 0 6px 0 #a87a00; }
   .bigbtn.alt { background: #2b3150; color: #fff; box-shadow: 0 6px 0 #161a30; }
   .modes { display: flex; gap: 14px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
-  .mode { width: 230px; padding: 14px 16px; border-radius: 16px; border: 3px solid transparent; background: var(--y); color: #1a1a1a; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-family: inherit; text-align: left; box-shadow: 0 6px 0 #a87a00; }
-  .mode b { font-family: Bungee, sans-serif; font-weight: 400; font-size: 20px; }
+  .mode { width: min(205px, 22vw); min-width: 150px; padding: 12px 14px; border-radius: 16px; border: 3px solid transparent; background: var(--y); color: #1a1a1a; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-family: inherit; text-align: left; box-shadow: 0 6px 0 #a87a00; }
+  .mode b { font-family: Bungee, sans-serif; font-weight: 400; font-size: 17px; }
   .mode span { font-size: 13px; font-weight: 600; }
   .mode.duel { background: var(--o); box-shadow: 0 6px 0 #9a4a10; }
   #duelopts { display: none; flex-direction: column; align-items: center; gap: 10px; }
@@ -270,10 +270,11 @@
 <div id="start">
   <div class="box">
     <h1>DESTRUCTION LAB</h1>
-    <p>Fase de teste. Laboratório: uma casa ou um posto para destruir à vontade. Duelo: 2 ou 3 turmas de obra, cada uma no seu forte.</p>
+    <p>Fase de teste. Laboratório: uma casa, um posto ou o Mundo a Vapor para destruir à vontade. Duelo: 2 ou 3 turmas de obra, cada uma no seu forte.</p>
     <div class="modes" id="modes">
       <button class="mode" id="m-lab"><b>CASA</b><span>Laboratório: destrua tudo à vontade</span></button>
       <button class="mode" id="m-posto"><b>POSTO</b><span>Laboratório: bombas, loja e caminhão-tanque</span></button>
+      <button class="mode" id="m-vapor"><b>MUNDO A VAPOR</b><span>Laboratório: a locomotiva e a roda-gigante</span></button>
       <button class="mode duel" id="m-duel"><b>DUELO</b><span>2 ou 3 fortes, por turnos ou em tempo real. Derrube os chefes rivais</span></button>
     </div>
     <div id="duelopts">

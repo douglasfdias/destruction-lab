@@ -182,6 +182,7 @@ export function makeGroundTexture(layout) {
     g.beginPath(); g.ellipse(px(rnd(-12, 12)), px(rnd(-12, 4)), rnd(8, 40), rnd(6, 26), rnd(0, 3), 0, 7); g.fill();
   }
   if (layout.scene === 'posto') return paintPosto(g, layout, px, S);
+  if (layout.scene === 'vapor') return paintVapor(g, layout, px, S);
   // driveway to garage
   g.fillStyle = '#a9a49b';
   g.fillRect(px(layout.garage.x0), px(layout.garage.z1), px(layout.garage.x1) - px(layout.garage.x0), px(layout.street.z0) - px(layout.garage.z1));
@@ -240,6 +241,22 @@ function paintPosto(g, layout, px, S) {
   for (const x of [-9, -3.5]) { g.strokeStyle = '#e8c547'; g.lineWidth = 7; g.strokeRect(px(x - 0.4), px(-4.9), px(2.3) - px(0), px(5.8) - px(0)); }
   for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(25,20,15,${rnd(0.08, 0.25)})`; g.beginPath(); g.ellipse(px(rnd(-11, 1)), px(rnd(-5, 1.5)), rnd(6, 26), rnd(4, 16), rnd(0, 3), 0, 7); g.fill(); }
   paintStreet(g, layout, px, S, M);
+  const t = tex(g.canvas);
+  t.anisotropy = 8;
+  return t;
+}
+
+// Mundo a Vapor: red paving in front of the station, parking lot by the wheel, zebra crossing
+function paintVapor(g, layout, px, S) {
+  const M = layout.size, k = S / M;
+  const rect = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(px(x0), px(z0), (x1 - x0) * k, (z1 - z0) * k); };
+  rect(9, -19, 25, layout.street.z0, '#9c9a94');
+  for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${rnd(0.03, 0.1)})`; g.fillRect(rnd(px(9), px(25)), rnd(px(-19), px(layout.street.z0)), 3, 3); }
+  rect(-22, -9, 9, layout.street.z0, '#8a3f38');
+  for (let z = -9, r = 0; z < layout.street.z0; z += 0.3, r++) for (let x = -22; x < 9; x += 0.62) { g.fillStyle = `hsl(${rnd(2, 8)},${rnd(40, 52)}%,${rnd(40, 49)}%)`; g.fillRect(px(x + (r % 2) * 0.31) + 1, px(z) + 1, 0.62 * k - 2, 0.3 * k - 2); }
+  rect(-20, -17, 6, -8, '#8d8478'); rect(-11.5, -8.2, -2.5, -7, '#8d8478');
+  paintStreet(g, layout, px, S, M);
+  for (let i = 0; i < 7; i++) rect(10 + i * 0.9, layout.street.z0 + 0.3, 10.5 + i * 0.9, layout.street.z1 - 0.3, '#eeeeea');
   const t = tex(g.canvas);
   t.anisotropy = 8;
   return t;

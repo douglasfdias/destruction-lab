@@ -7,6 +7,7 @@ import { FX } from './fx.js';
 import { Audio, Haptics } from './audio.js';
 import { makeMaterialTextures, makeCrackTexture, makeGroundTexture, makeParticleAtlas, makeDecalTextures, makeDuelGroundTexture } from './textures.js';
 import { makeWeapons, setSleeveColor, chickenModel, nukeModel, anvilModel } from './weapons.js';
+import { Vapor, buildVapor } from './vapor.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -33,6 +34,17 @@ const POSTO = {
   spawn: new THREE.Vector3(1, 0, 17),
   flatText: 'POSTO NO CHÃO! Toque em reiniciar',
 };
+
+// third one: the steam museum with the locomotive in its window and the giant wheel
+const VAPOR = {
+  mode: 'lab', scene: 'vapor', build: buildVapor,
+  size: 64,
+  house: { x0: -20, x1: 6, z0: -17, z1: -7 },
+  street: { z0: 5, z1: 11 },
+  spawn: new THREE.Vector3(-13.5, 0, 14),
+  flatText: 'ESTAÇÃO NO CHÃO! Toque em reiniciar',
+};
+const LAB_SCENES = { posto: POSTO, vapor: VAPOR };
 
 const QUALITY = {
   baixa: { name: 'Baixa', pr: 0.85, shadows: false, shadowSize: 1024, maxBodies: 110, maxFrozen: 2500, maxParticles: 700, maxChips: 250, debris: 30, fx: 0.5 },
@@ -283,6 +295,7 @@ class Game {
   resetLevel() {
     for (const p of this.projectiles) this.scene.remove(p.mesh);
     this.projectiles.length = 0;
+    if (this.vapor) { this.vapor.dispose(); this.vapor = null; }
     this.physics.clear();
     this.fx.clear();
     this.terrain.reset();
@@ -291,14 +304,18 @@ class Game {
       this.terrain.addHills(this.layout.hills);
       this.terrain.setTexture(this.duelGround || (this.duelGround = makeDuelGroundTexture(64)));
     } else if (this.layout === POSTO) this.terrain.setTexture(this.postoGround || (this.postoGround = makeGroundTexture(POSTO)));
+    else if (this.layout === VAPOR) this.terrain.setTexture(this.vaporGround || (this.vaporGround = makeGroundTexture(VAPOR)));
     else this.terrain.setTexture(this.labGround);
+    // the station faces the player, so its sun comes from the street side
+    this.sun.position.copy(this.layout === VAPOR ? new THREE.Vector3(20, 27, 25) : new THREE.Vector3(-18, 26, -22)).normalize().multiplyScalar(40);
+    this.sky.material.uniforms.sunDir.value.copy(this.layout === VAPOR ? new THREE.Vector3(0.6, 0.5, 0.62) : new THREE.Vector3(-0.5, 0.42, -0.75)).normalize();
     this.labDecor.visible = !duel;
-    this.cones.visible = this.layout !== POSTO; // the station's entrance stays open
+    this.cones.visible = this.layout !== POSTO && this.layout !== VAPOR; // the station's entrance stays open
     // trees standing where a fort goes are hidden for that layout
     { const T = this.trees, zero = new THREE.Matrix4().makeScale(0, 0, 0);
       T.pos.forEach(([x, z], i) => {
         const hide = duel ? this.layout.forts.some(f => x > f.x0 - 2.5 && x < f.x1 + 2.5 && z > f.z0 - 2.5 && z < f.z1 + 2.5)
-          : this.layout === POSTO && x > -17 && x < 18 && z > -14 && z < 5;
+          : this.layout === POSTO ? x > -17 && x < 18 && z > -14 && z < 5 : this.layout === VAPOR && x > -26 && x < 28 && z > -24 && z < 5;
         T.tI.setMatrixAt(i, hide ? zero : T.mats[i]); T.cI.setMatrixAt(i, hide ? zero : T.mats[i]);
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
@@ -311,6 +328,13 @@ class Game {
     if (duel) {
       for (const c of this.layout.cars) this.addCar(...c);
       for (const b of this.layout.barrels) this.addBarrel(...b);
+    } else if (this.layout === VAPOR) {
+      this.vapor = new Vapor(this);
+      this.addCar(1, 6.8, 0, 0xd8392b); this.addCar(9, 9.2, Math.PI, 0x2f6fd1); this.addCar(-20, 6.8, 0, 0xf1ede4);
+      this.addCar(11.5, -2, Math.PI / 2, 0xf6bd23);
+      this.addBarrel(8.8, -6.6); this.addBarrel(8.8, -7.5); this.addBarrel(-10.5, -15.5); this.addBarrel(4.5, -15.5);
+      const lp = this.labPlayer;
+      lp.pos.copy(VAPOR.spawn); lp.yaw = -0.5; lp.pitch = 0.16; lp.vel.set(0, 0, 0);
     } else if (this.layout === POSTO) {
       this.addCar(-6.2, -2, Math.PI / 2, 0x2f6fd1);
       this.addCar(12.5, 1, Math.PI / 2, 0xd8392b);
@@ -442,6 +466,7 @@ class Game {
 
   damageProp(b, dmg, info = {}) {
     if (b.dead || !(b.hp < Infinity)) return;
+    if (this.vapor && this.vapor.damage(b, dmg)) return;
     b.hp -= dmg;
     if (b.prop === 'car') {
       if (b.hp < 190 && !b.broken) {
@@ -848,7 +873,7 @@ class Game {
         this.physics.applyImpulse(b, dir.clone().multiplyScalar(opts.force * (b.kind === 'prop' ? 0.08 : 0.06)), p);
         if (b.kind === 'prop') {
           this.impactFX(p, dir.clone().negate(), MAT.METAL, 0.5);
-          if ((b.prop === 'car' || b.prop === 'tanker') && this.sndBudget < 7) { this.sndBudget++; this.audio.play('metalhit', { pos: p, vol: 0.6 }); }
+          if ((b.prop === 'car' || b.prop === 'tanker' || b.prop === 'loco' || b.prop === 'leg' || b.prop === 'hub') && this.sndBudget < 7) { this.sndBudget++; this.audio.play('metalhit', { pos: p, vol: 0.6 }); }
           this.damageProp(b, dmg * (b.prop === 'barrel' || b.prop === 'pump' ? 1 : 0.35));
         } else this.impactFX(p, dir.clone().negate(), b.mainMat, 0.4);
         return { point: p };
@@ -1349,6 +1374,7 @@ class Game {
     // --- bodies & props
     const hits = physics.blast(pos, 16 * P, R0 * 1.7, opts.exclude || null);
     for (const h of hits) this.damageProp(h.b, 260 * P * h.f, { chain: true });
+    if (this.vapor) this.vapor.onExplode(pos, R0);
     if (this.duel) { this.duel.explosionHit(pos, P, R0); this.duel.onImpact(pos); }
     // --- terrain
     const gh = this.terrain.heightAt(pos.x, pos.z);
@@ -1607,6 +1633,7 @@ class Game {
     sens.addEventListener('input', () => this.savePref('sens', sens.value));
     $('m-lab').addEventListener('click', () => this.start('lab'));
     $('m-posto').addEventListener('click', () => this.start('lab', { scene: 'posto' }));
+    $('m-vapor').addEventListener('click', () => this.start('lab', { scene: 'vapor' }));
     $('m-duel').addEventListener('click', () => { $('modes').style.display = 'none'; $('duelopts').style.display = 'flex'; $('duelopts').parentElement.classList.add('duelmode'); });
     $('duel-back').addEventListener('click', () => { $('modes').style.display = 'flex'; $('duelopts').style.display = 'none'; $('duelopts').parentElement.classList.remove('duelmode'); });
     const ul = $('opt-unlock'); ul.checked = this.loadPref('unlock', '0') === '1';
@@ -1668,11 +1695,11 @@ class Game {
       $('view').style.display = ''; this.toggleView(this.loadPref('fp', '0') === '1');
       this.updateWeaponCard();
     } else {
-      this.layout = opts.scene === 'posto' ? POSTO : LAYOUT;
+      this.layout = LAB_SCENES[opts.scene] || LAYOUT;
       this.weapons = this.labWeapons; this.player = this.labPlayer; this.aimFrame = this.camera;
       setSleeveColor(0xff8a2a);
       this.resetLevel();
-      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : 'Laboratório · Casa de 2 andares';
+      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : this.layout === VAPOR ? 'Laboratório · Mundo a Vapor' : 'Laboratório · Casa de 2 andares';
       $('logo').style.display = ''; $('score').style.display = '';
       $('slow').style.display = ''; $('reset').style.display = '';
       $('view').style.display = 'none';
@@ -1797,6 +1824,7 @@ class Game {
       this.updateProjectiles(dt);
       for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
       const P0 = performance.now();
+      if (this.vapor) this.vapor.update(dt);
       this.world.updateCrumble(dt);
       this.world.integrity();
       const P1 = performance.now();
