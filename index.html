@@ -44,7 +44,7 @@
   #joy { position: absolute; left: calc(40px + env(safe-area-inset-left)); bottom: 34px; width: 150px; height: 150px; border-radius: 75px; background: rgba(10,13,28,.4); border: 2px solid rgba(255,255,255,.3); display: flex; align-items: center; justify-content: center; transition: opacity .2s; opacity: .8; }
   #joy.active { opacity: 1; }
   #knob { width: 62px; height: 62px; border-radius: 31px; background: rgba(255,255,255,.85); }
-  #wgrid { display: none; position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 124px; padding: 6px; border-radius: 12px; background: rgba(10,13,28,.88); grid-template-columns: repeat(5, 44px); gap: 5px; }
+  #wgrid { display: none; position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 124px; padding: 6px; border-radius: 12px; background: rgba(10,13,28,.88); grid-template-columns: repeat(7, 44px); gap: 5px; z-index: 30; }
   #wgrid .wcard { position: relative; width: 44px; height: 44px; border-radius: 10px; border: 2px solid transparent; background: #2b3150; color: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
   #wgrid .wcard.on { border-color: var(--y); } #wgrid .wcard.empty { opacity: .35; }
   #wgrid .wcard .stock { position: absolute; right: 3px; bottom: 1px; font-size: 10px; font-weight: 800; color: #FFC531; }
@@ -252,7 +252,7 @@
     <div class="sheet">
       <h2>ARSENAL · 1º TESTE <button class="btn close" id="arsenal-close" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>
       <div id="arsenal-grid"></div>
-      <div class="note">Novas: fuzil de assalto, galinha-bomba, raio Tesla, bigorna, bola de demolição e mini-nuke. Ainda por vir: tomate, buraco negro…</div>
+      <div class="note">Novas: C4, antigravidade, buraco negro, canhão de plasma e granada sagrada. A mini-nuke ficou com o dobro do tamanho.</div>
     </div>
   </div>
   <div class="panel" id="settings-panel">

@@ -1305,7 +1305,8 @@ class MiniNuke extends Weapon {
 
 export function setSleeveColor(hex) { M(SLEEVE).color.setHex(hex); }
 
-export function makeWeapons(game) {
-  return [Rock, Slingshot, Pistol, SMG, Shotgun, Rifle50, Grenade, Cannon, RocketLauncher,
-    AssaultRifle, ChickenBomb, TeslaGun, AnvilDrop, WreckingBall, MiniNuke].map(C => new C(game));
-}
+// arsenal.js adds its weapons to this list
+export const WEAPONS = [Rock, Slingshot, Pistol, SMG, Shotgun, Rifle50, Grenade, Cannon, RocketLauncher,
+    AssaultRifle, ChickenBomb, TeslaGun, AnvilDrop, WreckingBall, MiniNuke];
+export function makeWeapons(game) { return WEAPONS.map(C => new C(game)); }
+export { Weapon, arm, box, cyl, M };

@@ -333,7 +333,7 @@ export class FX {
       for (const o of m.dome) { const u = o.userData; o.position.set(Math.cos(u.a) * u.rr * ringR, H + pr * 0.8 + (u.rr ? 0 : pr * 0.25), Math.sin(u.a) * u.rr * ringR); o.scale.setScalar(pr * (u.rr ? 1 : 1.25)); }
       const sh = Math.max(0, H - pr * 0.6);
       m.stem.forEach((o, k) => { const f = (k + 0.5) / m.stem.length, w = s * (0.75 + 0.45 * cl(t / 3)) * (1 + (1 - f) * 0.6) * (0.9 + 0.12 * Math.sin(roll + o.userData.ph)); o.position.y = sh * f; o.scale.setScalar(w); o.visible = sh > 0.5; });
-      const skR = s * (2 + 11 * (1 - Math.exp(-t / 1.4))), skS = s * (0.8 + 1.6 * cl(t / 2));
+      const skR = Math.min(s, 1.7) * (2 + 11 * (1 - Math.exp(-t / 1.4))), skS = s * (0.8 + 1.6 * cl(t / 2));
       for (const o of m.skirt) { const u = o.userData; o.position.set(Math.cos(u.a) * skR, 0.3 * s + skS * 0.4, Math.sin(u.a) * skR); o.scale.set(skS * 1.4, skS * 0.7, skS * 1.4); }
       for (const o of m.glow) { const u = o.userData, a = u.a - t * 0.2; o.position.set(Math.cos(a) * ringR * 0.75, H + pr * 0.2, Math.sin(a) * ringR * 0.75); o.scale.setScalar(pr * 0.75); }
       m.core.position.set(0, H + pr * 0.4, 0); m.core.scale.setScalar(pr * 1.1);

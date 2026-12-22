@@ -597,7 +597,7 @@ export class World {
     cost.fill(32767);
     const HALF = N; let head = HALF, tail = HALF; // deque in [head, tail)
     const layer = NX * NZ;
-    for (let c = 0; c < layer; c++) if (mat[c]) { cost[c] = 0; q[tail++] = c; }
+    for (let c = 0; c < layer; c++) if (mat[c] && !(this.undermined && this.undermined(c))) { cost[c] = 0; q[tail++] = c; }
     while (head < tail) {
       const u = q[head++];
       const cu = cost[u];

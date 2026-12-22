@@ -189,6 +189,14 @@ export function buildVapor(world) {
   for (const [x, y, z] of [[CX - 2, 0, -12], [CX + 1, 0, -15], [1, 0, -15.5], [-1.5, 5, -15], [2.5, 5, -11], [-18, 5, -11]]) {
     box(x, y, z, x + 2, y + 0.5, z + 1, MAT.WOOD, 0x8a5a32); box(x, y + 0.5, z, x + 1.5, y + 1, z + 1, MAT.METAL, 0x9a3b30); box(x + 0.5, y + 1, z, x + 1, y + 2, z + 0.5, MAT.METAL, 0x3c4450);
   }
+  // entrance gate on the street side, in line with the front door
+  for (const x of [-16.5, -11]) {
+    box(x, 0, 2.5, x + 1, 0.5, 3.5, MAT.FOUND, null, false); box(x, 0.5, 2.5, x + 1, 4, 3.5, MAT.BRICK, STONE, false);
+    box(x, 4, 2.5, x + 1, 4.5, 3.5, MAT.CONCRETE, TRIM, false);
+  }
+  box(-16.5, 4.5, 2.5, -10, 5, 3.5, MAT.CONCRETE, TRIM, false); box(-15, 5, 2.5, -11.5, 5.5, 3.5, MAT.CONCRETE, TRIM, false);
+  for (const x of [-16.5, -10.5]) box(x, 5, 3, x + 0.5, 5.5, 3.5, MAT.GLASS, 0xfff3cf, false);
+  for (const [a, b] of [[-20, -16.5], [-10, -8]]) { box(a, 0, 3, b, 1, 3.5, MAT.BRICK, STONE, false); box(a, 1, 3, b, 1.5, 3.5, MAT.CONCRETE, TRIM, false); }
   // gate pillars with glass lamps, ticket booth, feet of the wheel
   for (const x of [-12.5, -2]) { box(x, 0, -3, x + 1, 3, -2, MAT.CONCRETE, TRIM, false); box(x, 3, -3, x + 1, 3.5, -2, MAT.GLASS, 0xfff3cf, false); }
   box(4.5, 0, -5.5, 8, 3, -3.5, MAT.WOOD, COL.grn); clear(5, 0, -5, 7.5, 2.5, -4); clear(5.5, 1, -4, 7, 2, -3.5); clear(5, 0, -5.5, 6, 2, -5);
@@ -240,7 +248,7 @@ export class Vapor {
     }), this.matte));
     // bollards and bushes: knocked away by blasts, by the locomotive and by the wheel
     const posts = [], bushes = [];
-    for (let x = -21; x <= 21; x += 1.6) if (x < 9.5 || x > 14) posts.push([x, 0, 3.1, 1]);
+    for (let x = -21; x <= 21; x += 1.6) if (x > -7.6 && (x < 9.5 || x > 14)) posts.push([x, 0, 3.1, 1]);
     for (const x of WINDOWS_X) if (x !== -14) for (const d of [0.1, 0.75, 1.4]) bushes.push([x + d, 0, -7.1, R(0.35, 0.55)]);
     for (const x of [-12.1, -2]) for (let q = 0; q < 3; q++) bushes.push([x, 0.2 + q * 0.7, -5.9, 0.45 - q * 0.09]);
     for (let x = 16; x < 23; x += 0.9) bushes.push([x, 0, 1.8, R(0.4, 0.6)]);
@@ -310,6 +318,21 @@ export class Vapor {
     sign('BILHETERIA', 6.25, 3.35, -3.45, 3.4, 0.6, '#f6d58a', '#17694a', this.cells(4.5, 2.5, -4, 8, 3, -3));
     sign('RODA-GIGANTE', 19.5, 1.6, 1.2, 5.2, 0.9, '#ffffff', '#1f5f3a', [-1]);
     this.items[this.items.length - 1].cells = null;
+    // the gate: sign on the beam and two wrought-iron leaves, standing open
+    sign('MUNDO A VAPOR', -13.25, 5.15, 3.62, 4.6, 0.8, '#fff6df', '#6b2a24', this.cells(-15, 4.5, 2.5, -11.5, 5.5, 3.5));
+    for (const s of [-1, 1]) {
+      const leaf = this.mesh(geo('leaf', () => {
+        const D = new THREE.Group();
+        for (let i = 0; i <= 7; i++) { const x = -1.05 + i * 0.3, h = 2.7 + 0.5 * Math.sin((i + 1) / 9 * Math.PI); B(D, 0.05, h, 0.05, COL.blk, x, h / 2 - 1.6, 0); put(D, new THREE.ConeGeometry(0.06, 0.18, 6), COL.brass, x, h - 1.52, 0); }
+        for (const y of [-1.45, -0.3, 0.95]) B(D, 2.2, 0.08, 0.06, COL.blk, 0, y, 0);
+        for (const x of [-0.6, 0.6]) ring(D, 0.32, 0.03, COL.brass, x, 0.33, 0, 16);
+        return bake(D);
+      }));
+      const px = s < 0 ? -15.45 : -11.05; leaf.position.set(px, 1.65, 1.95 - 0.35); leaf.rotation.y = s * -1.35;
+      const b = this.held(leaf, V3(1.1, 1.6, 0.06), 0.8, { prop: 'deco', hp: 60, value: 5000 });
+      const cx = s < 0 ? -16.5 : -11;
+      this.items.push({ at: b.pos, cells: this.cells(cx, 0.5, 2.5, cx + 1, 4, 3.5), min: 0.6, body: b, fall: () => this.letGo(b, V3(R(-1, 1), 0, R(-1, 2))) });
+    }
     const clock = this.mesh(geo('clock', () => { const D = new THREE.Group(); C(D, 0.85, 0.85, 0.14, COL.cream, 0, 0, 0, 'z', 24); ring(D, 0.85, 0.1, COL.bei, 0, 0, 0.06); B(D, 0.09, 0.6, 0.05, COL.blk, 0, 0.24, 0.1); B(D, 0.45, 0.09, 0.05, COL.blk, 0.2, 0, 0.1); return bake(D); }));
     clock.position.set(CX, 11, -6.9);
     const cb = this.held(clock, V3(0.85, 0.85, 0.12), 0.3, { prop: 'deco', hp: 50, value: 9000 });

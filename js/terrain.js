@@ -13,6 +13,11 @@ export class Terrain {
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     this.geo = geo;
     this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: groundTex, vertexColors: true, roughness: 0.95 }));
+    // below the surface there is soil, whatever is painted on top
+    this.mesh.material.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDig;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDig = -position.y;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDig;').replace('#include <color_fragment>', '#include <color_fragment>\nvec3 soil = mix(vec3(0.24, 0.14, 0.07), vec3(0.10, 0.06, 0.035), clamp(vDig / 3.5, 0.0, 1.0));\ndiffuseColor.rgb = mix(diffuseColor.rgb, soil, smoothstep(0.12, 0.55, vDig));');
+    };
     this.mesh.receiveShadow = true;
     scene.add(this.mesh);
     // outer ground ring (non-deformable) so the world doesn't end abruptly
@@ -76,7 +81,7 @@ export class Terrain {
       if (d < 1) dh = -depth * (1 - d * d) * (0.85 + Math.random() * 0.3);
       else if (d < 1.45) dh = depth * 0.22 * Math.sin((d - 1) / 0.45 * Math.PI);
       const id = i + k * n;
-      this.h[id] = Math.max(-1.6, this.h[id] + dh);
+      this.h[id] = Math.max(-4.5, this.h[id] + dh);
       pos.setY(id, this.h[id]);
       if (d < 1.6) {
         const s = Math.min(1, (1.6 - d) / 1.2);
