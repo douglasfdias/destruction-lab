@@ -121,6 +121,7 @@ export class World {
     this.mat.fill(0); this.flags.fill(0); this.inst.fill(-1);
     this.crumbling.clear();
     if (layout.mode === 'duel') return this.buildDuel(layout);
+    if (layout.scene === 'posto') return this.buildPosto(layout);
     const H = layout.house;
     const i0 = this.ci(H.x0), i1 = this.ci(H.x1) - 1, k0 = this.ck(H.z0), k1 = this.ck(H.z1) - 1;
     const W = i1 - i0 + 1, D = k1 - k0 + 1;
@@ -239,6 +240,57 @@ export class World {
     crate(8.2, -1.0, 2); crate(8.2, 0.2, 1); crate(9.4, -1.0, 1);
     for (let i = this.ci(7); i <= this.ci(12); i++) for (let j = 0; j <= 2; j++) this.set(i, j, this.ck(-6), MAT.CONCRETE, 0xb0aea8, false);
     // count house cells for destruction %
+    this.totalHouse = 0; this.removedHouse = 0;
+    for (let c = 0; c < N; c++) if (this.mat[c] && (this.flags[c] & 1)) this.totalHouse++;
+  }
+
+  // ---------- gas station (Laboratório): canopy on six pillars, pump islands, convenience store, price sign ----------
+  buildPosto() {
+    const box = (x0, y0, z0, x1, y1, z1, m, col, house = true) => // metres, upper bounds exclusive
+      this.box(this.ci(x0), Math.round(y0 / VOX), this.ck(z0), this.ci(x1) - 1, Math.round(y1 / VOX) - 1, this.ck(z1) - 1, m, col, house);
+    const clear = (x0, y0, z0, x1, y1, z1) => box(x0, y0, z0, x1, y1, z1, MAT.EMPTY);
+    const white = 0xf1ede4, red = 0xd8342c, yellow = 0xf6bd23, dark = 0x3c4450;
+    // canopy: 1 m pillars (thinner ones would count as overloaded at the first scratch), slab and a red band
+    for (const x of [-11, -5.5, 0]) for (const z of [-5, -0.5]) { box(x, 0, z, x + 1, 0.5, z + 1, MAT.FOUND, null, false); box(x, 0.5, z, x + 1, 5, z + 1, MAT.CONCRETE, 0xdcd8ce); }
+    box(-12, 5, -6.5, 2, 5.5, 2, MAT.CONCRETE, white);
+    box(-12, 5.5, -6.5, 2, 6, 2, MAT.TILE, red);
+    clear(-11.5, 5.5, -6, 1.5, 6, 1.5);
+    // pump islands (the pumps themselves are loose props)
+    for (const x of [-9, -3.5]) box(x, 0, -4.5, x + 1.5, 0.5, 0.5, MAT.FOUND, 0xe8e4da, false);
+    // convenience store
+    box(4.5, 0, -10, 14.5, 0.5, -2, MAT.FOUND, null, false);
+    box(4.5, 0.5, -10, 14.5, 4, -2, MAT.PLASTER, white);
+    clear(5, 0.5, -9.5, 14, 4, -2.5);
+    box(4.5, 4, -10, 14.5, 4.5, -2, MAT.CONCRETE, 0xc9c6bf);
+    box(4.5, 4.5, -10, 14.5, 5, -2, MAT.BRICK, 0xd8cfc0);
+    clear(5, 4.5, -9.5, 14, 5, -2.5);
+    for (const x of [4.5, 9, 14]) for (const z of [-10, -2.5]) box(x, 0.5, z, x + 0.5, 4, z + 0.5, MAT.CONCRETE);
+    box(5, 0.5, -2.5, 9, 3, -2, MAT.GLASS);
+    box(11.5, 0.5, -2.5, 14, 3, -2, MAT.GLASS);
+    clear(9.5, 0.5, -2.5, 11, 3, -2); // open door
+    box(4.5, 0.5, -7.5, 5, 3, -4.5, MAT.GLASS); box(14, 0.5, -7.5, 14.5, 3, -4.5, MAT.GLASS);
+    box(4.5, 3, -2, 14.5, 4, -1.5, MAT.TRIM, red);                  // sign band
+    box(7.5, 3, -2, 11.5, 3.5, -1.5, MAT.TRIM, yellow);
+    // shelves with goods, drinks fridge on the back wall, counter with the till
+    const goods = [0xe2483d, 0x2f7fd1, 0xf6bd23, 0x4caf50, 0xff8a2a, 0x9b59b6];
+    const item = () => goods[(Math.random() * goods.length) | 0];
+    const each = (x0, x1, z0, z1, y0, y1, fn) => { for (let x = x0; x < x1; x += VOX) for (let z = z0; z < z1; z += VOX) for (let y = y0; y < y1; y += VOX) fn(x, y, z); };
+    for (const z of [-7.5, -5.5]) {
+      box(6, 0.5, z, 9, 1, z + 0.5, MAT.WOOD, 0x8a5a32);
+      each(6, 9, z, z + 0.5, 1, 2, (x, y, zz) => box(x, y, zz, x + 0.5, y + 0.5, zz + 0.5, MAT.TRIM, item()));
+    }
+    box(5.5, 0.5, -9.5, 13.5, 3, -9, MAT.METAL, 0xd5dde6);
+    each(6, 13, -9, -8.5, 0.5, 2.5, (x, y, z) => box(x, y, z, x + 0.5, y + 0.5, z + 0.5, MAT.GLASS));
+    box(11.5, 0.5, -5, 13.5, 1.5, -4.5, MAT.WOOD, 0xa77a48);
+    box(12.5, 1.5, -5, 13, 2, -4.5, MAT.METAL, dark);
+    // price sign by the street
+    box(-15, 0, 2, -13.5, 0.5, 3.5, MAT.FOUND, null, false);
+    box(-14.5, 0.5, 2.5, -13.5, 6, 3, MAT.METAL, dark);
+    box(-15.5, 6, 2.5, -12.5, 9.5, 3, MAT.TRIM, yellow);
+    box(-15.5, 8.5, 2.5, -12.5, 9, 3, MAT.TRIM, red);
+    for (const y of [6.5, 7.5]) box(-15, y, 2.5, -13, y + 0.5, 3, MAT.TRIM, 0x20242c);
+    // low wall behind the lot
+    box(-14, 0, -12, 16, 1.5, -11.5, MAT.CONCRETE, 0xb0aea8, false);
     this.totalHouse = 0; this.removedHouse = 0;
     for (let c = 0; c < N; c++) if (this.mat[c] && (this.flags[c] & 1)) this.totalHouse++;
   }

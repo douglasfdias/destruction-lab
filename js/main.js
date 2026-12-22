@@ -21,6 +21,17 @@ const LAYOUT = {
   street: { z0: 5, z1: 11 },
   fenceZ: 2.5,
   spawn: new THREE.Vector3(1, 0, 15),
+  flatText: 'CASA NO CHÃO! Toque em reiniciar',
+};
+
+// second Laboratório scene: the gas station with its convenience store
+const POSTO = {
+  mode: 'lab', scene: 'posto',
+  size: 64,
+  house: { x0: -12, x1: 14.5, z0: -10, z1: 2 },
+  street: { z0: 5, z1: 11 },
+  spawn: new THREE.Vector3(1, 0, 17),
+  flatText: 'POSTO NO CHÃO! Toque em reiniciar',
 };
 
 const QUALITY = {
@@ -230,10 +241,11 @@ class Game {
       p.castShadow = true; decor.add(p, arm, lamp);
     }
     // hazard tape posts around the lot (ties into the "interditado" fiction)
+    const cones = this.cones = new THREE.Group(); decor.add(cones);
     const coneM = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 });
     for (let x = -16; x <= 14; x += 3.4) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 10), coneM);
-      c.position.set(x, 0.27, LAYOUT.street.z0 - 0.4); c.castShadow = true; decor.add(c);
+      c.position.set(x, 0.27, LAYOUT.street.z0 - 0.4); c.castShadow = true; cones.add(c);
     }
   }
 
@@ -278,12 +290,15 @@ class Game {
     if (duel) {
       this.terrain.addHills(this.layout.hills);
       this.terrain.setTexture(this.duelGround || (this.duelGround = makeDuelGroundTexture(64)));
-    } else this.terrain.setTexture(this.labGround);
+    } else if (this.layout === POSTO) this.terrain.setTexture(this.postoGround || (this.postoGround = makeGroundTexture(POSTO)));
+    else this.terrain.setTexture(this.labGround);
     this.labDecor.visible = !duel;
+    this.cones.visible = this.layout !== POSTO; // the station's entrance stays open
     // trees standing where a fort goes are hidden for that layout
     { const T = this.trees, zero = new THREE.Matrix4().makeScale(0, 0, 0);
       T.pos.forEach(([x, z], i) => {
-        const hide = duel && this.layout.forts.some(f => x > f.x0 - 2.5 && x < f.x1 + 2.5 && z > f.z0 - 2.5 && z < f.z1 + 2.5);
+        const hide = duel ? this.layout.forts.some(f => x > f.x0 - 2.5 && x < f.x1 + 2.5 && z > f.z0 - 2.5 && z < f.z1 + 2.5)
+          : this.layout === POSTO && x > -17 && x < 18 && z > -14 && z < 5;
         T.tI.setMatrixAt(i, hide ? zero : T.mats[i]); T.cI.setMatrixAt(i, hide ? zero : T.mats[i]);
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
@@ -296,6 +311,14 @@ class Game {
     if (duel) {
       for (const c of this.layout.cars) this.addCar(...c);
       for (const b of this.layout.barrels) this.addBarrel(...b);
+    } else if (this.layout === POSTO) {
+      this.addCar(-6.2, -2, Math.PI / 2, 0x2f6fd1);
+      this.addCar(12.5, 1, Math.PI / 2, 0xd8392b);
+      for (const x of [-8.25, -2.75]) for (const z of [-3.4, -0.6]) this.addPump(x, z);
+      this.addTanker(7, 3.6, 0);
+      this.addBarrel(15.2, -4); this.addBarrel(15.2, -4.8); this.addBarrel(15.2, -5.6); this.addBarrel(3.4, -9);
+      const lp = this.labPlayer;
+      lp.pos.copy(POSTO.spawn); lp.yaw = 0.05; lp.pitch = 0.08; lp.vel.set(0, 0, 0);
     } else {
       this.addCar(-2.5, 7.0, 0, 0xd8392b);
       this.addCar(8.5, 9.0, Math.PI, 0x2f6fd1);
@@ -355,6 +378,68 @@ class Game {
     return this.physics.addProp(g, new THREE.Vector3(0.3, 0.45, 0.3), 0.18, { hp: 22, restitution: 0.3, friction: 0.5, extra: { prop: 'barrel', value: 400 } });
   }
 
+  // fuel pump: goes off like a barrel, bigger, and its top flies away
+  addPump(x, z) {
+    const g = new THREE.Group();
+    const mat = (color, rough = 0.5) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.3 });
+    const add = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+    add(0.7, 1.1, 0.5, mat(0xd8342c), 0, -0.2, 0);
+    const head = add(0.76, 0.42, 0.56, mat(0xf1ede4), 0, 0.56, 0);
+    add(0.5, 0.22, 0.58, mat(0x20242c, 0.2), 0, 0.58, 0);
+    add(0.07, 0.6, 0.07, mat(0x14161a, 0.9), 0.4, 0, 0.2);
+    g.position.set(x, 1.25, z);
+    this.scene.add(g);
+    return this.physics.addProp(g, new THREE.Vector3(0.38, 0.75, 0.28), 0.5, { hp: 60, restitution: 0.25, friction: 0.6, extra: { prop: 'pump', head, value: 18000 } });
+  }
+
+  explodePump(b, chain) {
+    if (b.dead) return;
+    const p = b.pos.clone(), head = b.head;
+    const hp = head.getWorldPosition(new THREE.Vector3());
+    this.physics.removeBody(b);
+    const top = new THREE.Group(); top.add(head); head.position.set(0, 0, 0); top.position.copy(hp);
+    this.scene.add(top);
+    this.explode(p, 1.2, 4.0, { chain: true, source: 'pump' });
+    const flying = this.physics.addProp(top, new THREE.Vector3(0.38, 0.21, 0.28), 0.1, { restitution: 0.35, friction: 0.5 });
+    this.physics.applyImpulse(flying, new THREE.Vector3(R(-0.3, 0.3), R(1.1, 1.5), R(-0.3, 0.3)), hp.clone().add(new THREE.Vector3(R(-0.3, 0.3), -0.1, R(-0.2, 0.2))));
+    this.fx.startFire(new THREE.Vector3(p.x, 0.6, p.z), 12, 1.1, this.audio);
+    this.addMoney(b.value, p);
+    this.toast('BOMBA DE GASOLINA!');
+  }
+
+  // tanker truck (cab to +x): burns first, then blows in three blasts
+  addTanker(x, z, rot) {
+    const g = new THREE.Group();
+    const mat = (color, rough = 0.45, metal = 0.4) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+    const paint = mat(0xd8342c), steel = mat(0xd8dde3, 0.25, 0.8), dark = mat(0x1e2126, 0.8, 0.1), glass = mat(0x25313c, 0.1, 0.3);
+    const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+    const tank = add(new THREE.CylinderGeometry(0.95, 0.95, 4.6, 20), steel, -1.0, 0.25, 0); tank.rotation.z = Math.PI / 2;
+    for (const px of [-2.6, -1.0, 0.6]) { const r = add(new THREE.CylinderGeometry(0.97, 0.97, 0.14, 20), paint, px, 0.25, 0); r.rotation.z = Math.PI / 2; }
+    add(new THREE.BoxGeometry(7.0, 0.25, 1.6), dark, 0, -0.75, 0);
+    add(new THREE.BoxGeometry(1.7, 1.9, 2.0), paint, 2.65, 0.3, 0);
+    add(new THREE.BoxGeometry(0.05, 0.7, 1.7), glass, 3.52, 0.7, 0);
+    for (const px of [-2.7, -1.6, 2.7]) for (const pz of [-0.95, 0.95]) { const w = add(new THREE.CylinderGeometry(0.48, 0.48, 0.34, 16), dark, px, -0.82, pz); w.rotation.x = Math.PI / 2; }
+    g.position.set(x, 1.3, z); g.rotation.y = rot;
+    this.scene.add(g);
+    return this.physics.addProp(g, new THREE.Vector3(3.55, 1.3, 1.1), 5, { hp: 420, restitution: 0.1, friction: 0.85, extra: { prop: 'tanker', paint, steel, value: 180000, onFire: null } });
+  }
+
+  explodeTanker(b) {
+    if (b.exploded) return;
+    b.exploded = true; b.hp = Infinity;
+    const at = dx => new THREE.Vector3(dx, 0.4, 0).applyQuaternion(b.quat).add(b.pos);
+    b.paint.color.setHex(0x2a2522); b.steel.color.setHex(0x3a332e);
+    for (const m of [b.paint, b.steel]) { m.roughness = 1; m.metalness = 0.1; }
+    this.explode(at(-1), 1.9, 6.0, { chain: true, source: 'tanker', exclude: b });
+    this.physics.applyImpulse(b, new THREE.Vector3(R(-3, 3), 24, R(-3, 3)), at(-2.5));
+    this.later(0.3, () => this.explode(at(-3), 1.1, 3.8, { chain: true, source: 'tanker', exclude: b }));
+    this.later(0.6, () => this.explode(at(2.5), 1.1, 3.8, { chain: true, source: 'tanker', exclude: b }));
+    if (b.onFire) b.onFire.t = 0; else b.onFire = this.fx.startFire(at(0), 30, 1.3, this.audio);
+    b.onFire.size = 1.5; b.fireFollow = true;
+    this.addMoney(b.value, b.pos.clone());
+    this.toast('O CAMINHÃO-TANQUE EXPLODIU!');
+  }
+
   damageProp(b, dmg, info = {}) {
     if (b.dead || !(b.hp < Infinity)) return;
     b.hp -= dmg;
@@ -371,6 +456,14 @@ class Game {
         b.fireFollow = true;
       }
       if (b.hp <= 0) this.later(R(0.05, 0.25), () => this.explodeCar(b, info.chain));
+    } else if (b.prop === 'pump') {
+      if (b.hp <= 0) this.later(R(0.08, 0.3), () => this.explodePump(b, info.chain));
+    } else if (b.prop === 'tanker') {
+      if (b.hp < 260 && !b.onFire) {
+        b.onFire = this.fx.startFire(b.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 30, 0.8, this.audio);
+        b.fireFollow = true;
+      }
+      if (b.hp <= 0) this.later(R(0.2, 0.5), () => this.explodeTanker(b));
     } else if (b.prop === 'barrel') {
       if (b.hp <= 0) this.later(R(0.04, 0.2), () => this.explodeBarrel(b, info.chain));
     }
@@ -755,8 +848,8 @@ class Game {
         this.physics.applyImpulse(b, dir.clone().multiplyScalar(opts.force * (b.kind === 'prop' ? 0.08 : 0.06)), p);
         if (b.kind === 'prop') {
           this.impactFX(p, dir.clone().negate(), MAT.METAL, 0.5);
-          if (b.prop === 'car' && this.sndBudget < 7) { this.sndBudget++; this.audio.play('metalhit', { pos: p, vol: 0.6 }); }
-          this.damageProp(b, dmg * (b.prop === 'barrel' ? 1 : 0.35));
+          if ((b.prop === 'car' || b.prop === 'tanker') && this.sndBudget < 7) { this.sndBudget++; this.audio.play('metalhit', { pos: p, vol: 0.6 }); }
+          this.damageProp(b, dmg * (b.prop === 'barrel' || b.prop === 'pump' ? 1 : 0.35));
         } else this.impactFX(p, dir.clone().negate(), b.mainMat, 0.4);
         return { point: p };
       }
@@ -1513,6 +1606,7 @@ class Game {
     const sens = $('sens'); sens.value = this.loadPref('sens', '1');
     sens.addEventListener('input', () => this.savePref('sens', sens.value));
     $('m-lab').addEventListener('click', () => this.start('lab'));
+    $('m-posto').addEventListener('click', () => this.start('lab', { scene: 'posto' }));
     $('m-duel').addEventListener('click', () => { $('modes').style.display = 'none'; $('duelopts').style.display = 'flex'; $('duelopts').parentElement.classList.add('duelmode'); });
     $('duel-back').addEventListener('click', () => { $('modes').style.display = 'flex'; $('duelopts').style.display = 'none'; $('duelopts').parentElement.classList.remove('duelmode'); });
     const ul = $('opt-unlock'); ul.checked = this.loadPref('unlock', '0') === '1';
@@ -1574,10 +1668,11 @@ class Game {
       $('view').style.display = ''; this.toggleView(this.loadPref('fp', '0') === '1');
       this.updateWeaponCard();
     } else {
-      this.layout = LAYOUT;
+      this.layout = opts.scene === 'posto' ? POSTO : LAYOUT;
       this.weapons = this.labWeapons; this.player = this.labPlayer; this.aimFrame = this.camera;
       setSleeveColor(0xff8a2a);
       this.resetLevel();
+      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : 'Laboratório · Casa de 2 andares';
       $('logo').style.display = ''; $('score').style.display = '';
       $('slow').style.display = ''; $('reset').style.display = '';
       $('view').style.display = 'none';
@@ -1666,7 +1761,7 @@ class Game {
         }
       }
     }
-    if (this.mode === 'lab' && pct > 0.85 && !this.flatToast) { this.flatToast = true; this.toast('CASA NO CHÃO! Toque em reiniciar'); }
+    if (this.mode === 'lab' && pct > 0.85 && !this.flatToast) { this.flatToast = true; this.toast(this.layout.flatText); }
   }
 
   // ---------------- main loop ----------------

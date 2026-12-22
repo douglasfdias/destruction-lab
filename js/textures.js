@@ -181,9 +181,21 @@ export function makeGroundTexture(layout) {
     g.fillStyle = `rgba(140,110,70,${rnd(0.08, 0.2)})`;
     g.beginPath(); g.ellipse(px(rnd(-12, 12)), px(rnd(-12, 4)), rnd(8, 40), rnd(6, 26), rnd(0, 3), 0, 7); g.fill();
   }
+  if (layout.scene === 'posto') return paintPosto(g, layout, px, S);
   // driveway to garage
   g.fillStyle = '#a9a49b';
   g.fillRect(px(layout.garage.x0), px(layout.garage.z1), px(layout.garage.x1) - px(layout.garage.x0), px(layout.street.z0) - px(layout.garage.z1));
+  paintStreet(g, layout, px, S, M);
+  // house footprint shadow strip (ambient occlusion feel)
+  const h = layout.house;
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(px(h.x0) - 10, px(h.z0) - 10, px(h.x1) - px(h.x0) + 20, px(h.z1) - px(h.z0) + 20);
+  const t = tex(c);
+  t.anisotropy = 8;
+  return t;
+}
+
+function paintStreet(g, layout, px, S, M) {
   // sidewalks
   g.fillStyle = '#b8b5ae';
   g.fillRect(0, px(layout.street.z0 - 1.6), S, px(layout.street.z0) - px(layout.street.z0 - 1.6));
@@ -215,11 +227,20 @@ export function makeGroundTexture(layout) {
     for (let k = 0; k < 6; k++) { x += rnd(-14, 14); y += rnd(-6, 6); g.lineTo(x, y); }
     g.stroke();
   }
-  // house footprint shadow strip (ambient occlusion feel)
-  const h = layout.house;
-  g.fillStyle = 'rgba(0,0,0,0.25)';
-  g.fillRect(px(h.x0) - 10, px(h.z0) - 10, px(h.x1) - px(h.x0) + 20, px(h.z1) - px(h.z0) + 20);
-  const t = tex(c);
+}
+
+// gas station yard: concrete apron over the whole lot, pump lane, parking bays and oil stains
+function paintPosto(g, layout, px, S) {
+  const M = layout.size;
+  const rect = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(px(x0), px(z0), px(x1) - px(x0), px(z1) - px(z0)); };
+  rect(-16, -12, 17, layout.street.z0, '#9c9a94');
+  rect(-12, -6.5, 2, 2, '#77767a');
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${rnd(0.03, 0.1)})`; g.fillRect(rnd(px(-16), px(17)), rnd(px(-12), px(layout.street.z0)), 3, 3); }
+  for (let x = 5; x <= 14; x += 2.25) rect(x, -1, x + 0.12, 3, '#f4f1ea');
+  for (const x of [-9, -3.5]) { g.strokeStyle = '#e8c547'; g.lineWidth = 7; g.strokeRect(px(x - 0.4), px(-4.9), px(2.3) - px(0), px(5.8) - px(0)); }
+  for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(25,20,15,${rnd(0.08, 0.25)})`; g.beginPath(); g.ellipse(px(rnd(-11, 1)), px(rnd(-5, 1.5)), rnd(6, 26), rnd(4, 16), rnd(0, 3), 0, 7); g.fill(); }
+  paintStreet(g, layout, px, S, M);
+  const t = tex(g.canvas);
   t.anisotropy = 8;
   return t;
 }
