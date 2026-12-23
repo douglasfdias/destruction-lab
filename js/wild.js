@@ -145,6 +145,7 @@ class Magnet extends Weapon {
 }
 
 // ---------------- Chuva de meteoros ----------------
+const FALL = [2.5, 3.2, 3.75, 4.3, 4.85, 5.5, 6.05, 6.55, 7.05, 7.65, 8.25]; // seconds until each rock lands: the big ones (0, 4, 8, 10) match the accents of the music
 class Meteors extends Weapon {
   constructor(game) {
     super(game, { id: 'meteoro', name: 'Chuva de meteoros', level: 5, hint: 'Toque no alvo: a sirene toca e caem vários meteoros' });
@@ -169,8 +170,8 @@ class Meteors extends Weapon {
     this.ready = false; g.onFired(this); const at = hit.what === 'boss' ? hit.boh.b.pos.clone() : hit.point.clone(), duel = !!g.duel, N = duel ? 4 : 11, a0 = R(0, 6.283);
     const dir = V3(Math.cos(a0) * 0.4, -1, Math.sin(a0) * 0.4).normalize();
     for (let i = 0; i < N; i++) {
-      const a = R(0, 6.283), r = i ? Math.sqrt(Math.random()) * (duel ? 2.6 : 7) : 0, q = at.clone().add(V3(Math.cos(a) * r, 0, Math.sin(a) * r));
-      g.spawnProjectile('meteor', q.addScaledVector(dir, -(92 + i * (duel ? 20 : 16) + R(0, 6))), dir.clone().multiplyScalar(34)).n = i;
+      const a = R(0, 6.283), r = i ? Math.sqrt(Math.random()) * (duel ? 2.6 : i % 4 && i < 10 ? 7 : 3) : 0, q = at.clone().add(V3(Math.cos(a) * r, 0, Math.sin(a) * r));
+      g.spawnProjectile('meteor', q.addScaledVector(dir, -34 * (duel ? [2.5, 3.2, 3.9, 4.85][i] : FALL[i])), dir.clone().multiplyScalar(34)).n = i;
     }
     g.audio.siren(duel ? 6.5 : 0); g.toast('CHUVA DE METEOROS!'); g.haptic(0.4); this.crankT = duel ? 4 : 5.5;
     this.play('cool', duel ? 4 : 6.5, () => this.prep());
