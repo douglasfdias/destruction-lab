@@ -1448,9 +1448,11 @@ class Game {
     }
     // --- sound
     const sdelay = 0;
-    this.audio.play('explosion', { pos, vol: 1, rate: 1.05 - P * 0.15, reverb: 0.8, ref: 14 });
-    if (P >= 1.2) this.audio.play('cannon', { pos, vol: 0.9, rate: 0.55, idx: 1, reverb: 0.6, ref: 14 });
-    this.audio.thump(P * 1.1, { pos });
+    if (opts.source !== 'meteor') { // meteors bring their own impact sounds
+      this.audio.play('explosion', { pos, vol: 1, rate: 1.05 - P * 0.15, reverb: 0.8, ref: 14 });
+      if (P >= 1.2) this.audio.play('cannon', { pos, vol: 0.9, rate: 0.55, idx: 1, reverb: 0.6, ref: 14 });
+      this.audio.thump(P * 1.1, { pos });
+    }
     if (destroyedN > 6) this.later(R(0.25, 0.5), () => this.audio.play('rubble', { pos, vol: Math.min(0.8, 0.3 + destroyedN / 70), rate: R(0.9, 1.05), lowpass: 2200 }));
     if (glassN > 3) this.later(R(0.05, 0.2), () => this.audio.play('glassbreak', { pos, vol: 0.9 }));
     // --- feel

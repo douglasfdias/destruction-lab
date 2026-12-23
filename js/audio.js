@@ -2,6 +2,7 @@
 import { SFX } from './sfx.js';
 
 const SPEED_OF_SOUND = 343;
+const DEBRIS = new Set(['rubble', 'crumble', 'stones', 'glassbreak', 'glassfall', 'woodbreak', 'woodfall', 'woodhit', 'metalfall', 'metalhit', 'metaldrop', 'glasshit', 'hit', 'can']);
 
 export class Audio {
   constructor() {
@@ -117,6 +118,7 @@ export class Audio {
       const rx = -this.listener.fz, rz = this.listener.fx;
       pan = Math.max(-0.85, Math.min(0.85, (dx * rx + dz * rz) / Math.max(1, d)));
     }
+    if (this._calmT && c.currentTime < this._calmT && DEBRIS.has(name)) { if (Math.random() < 0.6) return null; vol *= 0.4; }
     if (vol < 0.003) return null;
     // voice budget: a phone mixes only so many at once, and past that the whole sound drops out for a moment.
     // Quiet sounds are skipped first; reverb is the first luxury to go
