@@ -118,6 +118,12 @@ export class Audio {
       pan = Math.max(-0.85, Math.min(0.85, (dx * rx + dz * rz) / Math.max(1, d)));
     }
     if (vol < 0.003) return null;
+    // voice budget: a phone mixes only so many at once, and past that the whole sound drops out for a moment.
+    // Quiet sounds are skipped first; reverb is the first luxury to go
+    const nv = this._voices || 0;
+    if (nv > 34 || (nv > 22 && vol < 0.45) || (nv > 14 && vol < 0.12)) return null;
+    if (this._duckT && c.currentTime < this._duckT && vol < 0.75 && !opts.keep) return null;
+    this._voices = nv + 1; src.onended = () => { this._voices--; };
     const g = c.createGain();
     g.gain.value = vol;
     let node = src;
@@ -131,7 +137,7 @@ export class Audio {
     node.connect(g);
     g.connect(this.master);
     const rv = opts.reverb != null ? opts.reverb : 0.25;
-    if (rv > 0) {
+    if (rv > 0 && nv < 12) {
       const rg = c.createGain(); rg.gain.value = rv * vol;
       g.connect(rg).connect(this.reverb);
     }
@@ -545,6 +551,7 @@ export class Audio {
     const vol = sv * (opts.vol != null ? opts.vol : 1);
     const t0 = c.currentTime + delay;
     const pos = opts.pos;
+    this._duckT = c.currentTime + 1.5; // the blast owns the mixer for a moment: lesser sounds wait
     this.play('explosion', { pos, vol: 1, rate: 0.55, reverb: 1, ref: 40, idx: 0 });
     this.play('cannon', { pos, vol: 0.9, rate: 0.42, reverb: 1, ref: 40, idx: 1 });
     this.thump(2.2, { pos });
@@ -570,7 +577,7 @@ export class Audio {
     this._out(fg, vol * 0.7, pan, 0.5);
     f.start(t0 + 0.3, Math.random() * 0.5); f.stop(t0 + 4.1);
     // echoes from the buildings
-    for (const [d, v, lp] of [[0.75, 0.45, 1600], [1.6, 0.3, 1000], [2.7, 0.18, 700]]) this.play('explosion', { pos, vol: v, rate: 0.6, delay: d, lowpass: lp, reverb: 0.9, ref: 40 });
+    for (const [d, v, lp] of [[0.75, 0.45, 1600], [1.6, 0.3, 1000], [2.7, 0.18, 700]]) this.play('explosion', { pos, vol: v, rate: 0.6, delay: d, lowpass: lp, reverb: 0.9, ref: 40, keep: true });
     // debris raining down
     if (this.collapse) setTimeout(() => this.collapse(1.2, { pos, vol: 0.8 }), 900);
   }
@@ -647,9 +654,10 @@ export class Audio {
   positionalLoop(name, pos, vol) {
     if (!this.ready || this.muted) return null;
     const set = this.buffers[name];
-    if (!set || !set.length) return null;
+    if (!set || !set.length || (this._ploops || 0) >= 5) return null;
+    this._ploops = (this._ploops || 0) + 1;
     const c = this.ctx;
-    const src = c.createBufferSource();
+    const src = c.createBufferSource(); src.onended = () => { this._ploops--; };
     src.buffer = set[0]; src.loop = true;
     src.loopStart = 0; src.loopEnd = set[0].duration;
     const g = c.createGain(); g.gain.value = 0;

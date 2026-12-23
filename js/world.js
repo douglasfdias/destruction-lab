@@ -508,6 +508,13 @@ export class World {
     this.damageAttr[m].needsUpdate = true;
   }
 
+  setTint(c, hex, gain = 1) {
+    const m = this.mat[c], n = this.inst[c]; this.tint[c] = hex;
+    if (n < 0 || !this.meshes[m]) return;
+    const col = this._tc || (this._tc = new THREE.Color()); col.setHex(hex).multiplyScalar(gain);
+    this.meshes[m].setColorAt(n, col); this.meshes[m].instanceColor.needsUpdate = true;
+  }
+
   // ---------- queries ----------
   solidCell(c) { return c >= 0 && this.mat[c] !== 0; }
   matAt(x, y, z) { const c = worldToCell(x, y, z); return c < 0 ? 0 : this.mat[c]; }

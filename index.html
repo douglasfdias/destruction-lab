@@ -44,13 +44,20 @@
   #joy { position: absolute; left: calc(40px + env(safe-area-inset-left)); bottom: 34px; width: 150px; height: 150px; border-radius: 75px; background: rgba(10,13,28,.4); border: 2px solid rgba(255,255,255,.3); display: flex; align-items: center; justify-content: center; transition: opacity .2s; opacity: .8; }
   #joy.active { opacity: 1; }
   #knob { width: 62px; height: 62px; border-radius: 31px; background: rgba(255,255,255,.85); }
-  #wgrid { display: none; position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 124px; padding: 6px; border-radius: 12px; background: rgba(10,13,28,.88); grid-template-columns: repeat(7, 44px); gap: 5px; z-index: 30; }
-  #wgrid .wcard { position: relative; width: 44px; height: 44px; border-radius: 10px; border: 2px solid transparent; background: #2b3150; color: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
-  #wgrid .wcard.on { border-color: var(--y); } #wgrid .wcard.empty { opacity: .35; }
-  #wgrid .wcard .stock { position: absolute; right: 3px; bottom: 1px; font-size: 10px; font-weight: 800; color: #FFC531; }
+  .wimg { display: block; flex: none; background: url(icons.webp) 0 0 / 500% 500% no-repeat; }
+  #wgrid { display: none; flex-direction: column; gap: 8px; position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 10px; width: min(476px, calc(100vw - 24px)); padding: 8px; border-radius: 16px; background: rgba(10,13,28,.94); z-index: 30; pointer-events: auto; }
+  .wtabs { display: flex; gap: 6px; }
+  .wtab { flex: 1; min-width: 0; height: 40px; border: none; border-radius: 10px; background: #232843; color: #fff; font: 700 13px 'Chakra Petch', system-ui, sans-serif; border-bottom: 4px solid var(--c); padding: 0 4px; }
+  .wtab.on { background: var(--c); color: #10131f; }
+  .wtab.wclose { flex: 0 0 40px; border-bottom: none; font-size: 16px; }
+  .wcards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  #wgrid .wcard { position: relative; height: 92px; border-radius: 12px; border: 2px solid transparent; background: linear-gradient(#343b62, #232843); color: #fff; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 2px; overflow: hidden; }
+  #wgrid .wcard .nm { font-size: 11px; font-weight: 700; line-height: 1.1; text-align: center; }
+  #wgrid .wcard.on { border-color: var(--c); background: linear-gradient(#454e80, #2b3150); } #wgrid .wcard.empty { opacity: .35; }
+  #wgrid .wcard .stock { position: absolute; right: 6px; top: 3px; font-size: 13px; font-weight: 800; color: #FFC531; }
   #wicon { display: flex; align-items: center; justify-content: center; } #wtop, #wstatus { display: none !important; }
-  #wcard { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 74px; width: 140px; height: 46px; background: rgba(10,13,28,.82); border-radius: 12px; padding: 4px; display: flex; align-items: center; gap: 4px; }
-  #wcard .btn { width: 34px; height: 38px; flex: none; background: #2b3150; border-radius: 9px; }
+  #wcard { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 74px; width: 148px; height: 50px; background: rgba(10,13,28,.82); border-radius: 12px; padding: 4px; display: flex; align-items: center; gap: 4px; }
+  #wcard .btn { width: 34px; height: 42px; flex: none; background: #2b3150; border-radius: 9px; }
   #wcard .btn svg { width: 18px; height: 18px; }
   #arsenal { flex: 1; min-width: 0; height: 38px; align-items: center !important; border: none; background: transparent; color: #fff; font-family: inherit; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 0 4px; text-align: left; }
   #wtop { display: flex; align-items: center; gap: 8px; width: 100%; }
@@ -252,7 +259,7 @@
     <div class="sheet">
       <h2>ARSENAL · 1º TESTE <button class="btn close" id="arsenal-close" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>
       <div id="arsenal-grid"></div>
-      <div class="note">Novas: C4, antigravidade, buraco negro, canhão de plasma e granada sagrada. A mini-nuke ficou com o dobro do tamanho.</div>
+      <div class="note">Novas: raio congelante, super ímã, chuva de meteoros, tornado e pato gigante.</div>
     </div>
   </div>
   <div class="panel" id="settings-panel">

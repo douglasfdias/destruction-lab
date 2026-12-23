@@ -60,7 +60,7 @@ export class Physics {
     }
     // spatial hash for debris-debris contacts
     this.hash = new Map();
-    this.rubble = new Float32Array(NX * 2 * NZ * 2); // 0.25m grid of rubble heights
+    this.rubble = new Float32Array(NX * 2 * NZ * 2).fill(-1e3); // 0.25m grid of rubble heights (none = far below: 0 made an invisible floor over craters)
   }
 
   setShadows(on) { for (let m = 1; m < NMAT; m++) if (this.meshes[m]) this.meshes[m].castShadow = on && m !== MAT.GLASS; }
@@ -93,7 +93,7 @@ export class Physics {
       }
     }
   }
-  rebuildRubble() { this.rubble.fill(0); for (const b of this.frozen) this._stampRubble(b); }
+  rebuildRubble() { this.rubble.fill(-1e3); for (const b of this.frozen) this._stampRubble(b); }
 
   // ---------- instances ----------
   _addPiece(b, m, lp, s, color, dmg = 0) {
@@ -151,7 +151,7 @@ export class Physics {
 
   clear() {
     for (const b of [...this.bodies, ...this.frozen, ...this.props]) this.removeBody(b);
-    this.bodies.length = 0; this.frozen.length = 0; this.props.length = 0; this.rubble.fill(0);
+    this.bodies.length = 0; this.frozen.length = 0; this.props.length = 0; this.rubble.fill(-1e3);
   }
 
   // ---------- spawning ----------

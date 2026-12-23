@@ -246,6 +246,21 @@ export class Vapor {
       }
       return bake(D);
     }), this.matte));
+    // the woods around the museum: hills far away and hundreds of instanced trees (no shadows, few triangles)
+    const T = [
+      geo('tPine', () => { const D = new THREE.Group(); C(D, 0.14, 0.24, 2, COL.wood, 0, 1, 0, 'y', 5); for (let i = 0; i < 3; i++) put(D, new THREE.ConeGeometry(1.9 - i * 0.5, 3, 7), i % 2 ? 0x2f6a34 : 0x285c2e, 0, 3 + i * 1.7, 0); return bake(D); }),
+      geo('tRound', () => { const D = new THREE.Group(); C(D, 0.16, 0.26, 3, COL.wood, 0, 1.5, 0, 'y', 5); for (const [x, y, z, r] of [[0, 4.4, 0, 1.9], [1, 3.7, 0.5, 1.3], [-0.9, 3.9, -0.6, 1.4]]) put(D, new THREE.IcosahedronGeometry(r, 0), y > 4 ? 0x4c8a3a : 0x3f7a34, x, y, z); return bake(D); }),
+      geo('tArau', () => { const D = new THREE.Group(); C(D, 0.14, 0.28, 9, COL.wood, 0, 4.5, 0, 'y', 5); for (let q = 0; q < 3; q++) for (let a = 0; a < 7; a++) { const n = a * 6.283 / 7 + q, r = 2.5 - q * 0.6; put(D, new THREE.IcosahedronGeometry(0.75, 0), 0x2f5f2c, Math.cos(n) * r, 7.9 + q * 0.6, Math.sin(n) * r).scale.y = 0.5; } put(D, new THREE.CylinderGeometry(2.4, 0.3, 0.9, 7), 0x35662f, 0, 7.8, 0); return bake(D); }),
+    ];
+    const spots = [[], [], []];
+    for (let n = 0; n < 1500 && spots[0].length + spots[1].length + spots[2].length < 430; n++) {
+      const a = R(0, 6.283), r = 26 + Math.pow(Math.random(), 0.8) * 62, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if ((Math.abs(x) < 27 && z > -22 && z < 22) || (z > 2.5 && z < 13.5)) continue; // the lot and the street
+      spots[Math.random() < 0.45 ? 0 : Math.random() < 0.55 ? 1 : 2].push([x, z, R(0.85, 1.5)]);
+    }
+    spots.forEach((L, k) => { const m = this.inst(T[k], L.length, this.matte); m.castShadow = m.receiveShadow = false; L.forEach(([x, z, s], i) => m.setMatrixAt(i, M.compose(V3(x, -0.1, z), new THREE.Quaternion().setFromAxisAngle(UP, R(0, 6)), V3(s, s * R(0.9, 1.2), s)))); });
+    const hills = this.mesh(geo('hills', () => { const D = new THREE.Group(); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, r = 125 + (i * 37 % 40), h = put(D, new THREE.SphereGeometry(1, 14, 8), i % 2 ? 0x4b7d45 : 0x3f6f42, Math.cos(a) * r, -6, Math.sin(a) * r); h.scale.set(38 + i * 13 % 18, 20 + i * 7 % 15, 34); } return bake(D); }), this.matte);
+    hills.castShadow = false; this.group.add(hills);
     // bollards and bushes: knocked away by blasts, by the locomotive and by the wheel
     const posts = [], bushes = [];
     for (let x = -21; x <= 21; x += 1.6) if (x > -7.6 && (x < 9.5 || x > 14)) posts.push([x, 0, 3.1, 1]);

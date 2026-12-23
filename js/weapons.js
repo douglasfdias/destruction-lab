@@ -21,7 +21,7 @@ function cyl(r1, r2, len, color, x = 0, y = 0, z = 0, axis = 'z', o, seg = 14) {
 const SKIN = 0xe0ac85, SLEEVE = 0xff8a2a, GLOVE = 0x2b2b2b, GUNMETAL = 0x2f3238, WOODC = 0x8a5a32, STRIPE = 0xf2f2f2;
 
 function arm(side = 1, glove = true) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.userData.arm = true;
   const sleeve = box(0.07, 0.07, 0.3, SLEEVE, 0, -0.02, 0.17);
   sleeve.rotation.x = 0.12;
   const stripe = box(0.073, 0.073, 0.022, STRIPE, 0, -0.012, 0.11, { e: 0x333333 });
@@ -1308,5 +1308,6 @@ export function setSleeveColor(hex) { M(SLEEVE).color.setHex(hex); }
 // arsenal.js adds its weapons to this list
 export const WEAPONS = [Rock, Slingshot, Pistol, SMG, Shotgun, Rifle50, Grenade, Cannon, RocketLauncher,
     AssaultRifle, ChickenBomb, TeslaGun, AnvilDrop, WreckingBall, MiniNuke];
-export function makeWeapons(game) { return WEAPONS.map(C => new C(game)); }
+export const order = { sort: null }; // wild.js groups them by category
+export function makeWeapons(game) { const l = WEAPONS.map(C => new C(game)); return order.sort ? order.sort(l) : l; }
 export { Weapon, arm, box, cyl, M };

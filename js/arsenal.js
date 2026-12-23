@@ -9,7 +9,7 @@ const R = (a, b) => a + Math.random() * (b - a);
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const easeOut = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const pulse = (t, a, b) => (t < a || t > b) ? 0 : Math.sin((t - a) / (b - a) * Math.PI);
-const glowMat = (color, opacity = 0.5) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+export const glowMat = (color, opacity = 0.5) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 const G = -9.81 * 1.35;
 
 // ---------------- Canhão de plasma ----------------
@@ -122,7 +122,7 @@ export function plasmaShot(g, o, dir, from) {
   g.slowmo(0.4, 0.5);
 }
 
-const people = g => g.duel ? [...g.duel.bosses.filter(b => !b.ko), ...(g.duel.crew ? g.duel.crew.targets() : [])] : [];
+export const people = g => g.duel ? [...g.duel.bosses.filter(b => !b.ko), ...(g.duel.crew ? g.duel.crew.targets() : [])] : [];
 
 // ---------------- shared: launcher that lobs a glowing orb ----------------
 class OrbLauncher extends Weapon {
@@ -169,8 +169,8 @@ class AntiGrav extends OrbLauncher {
     { type: 'grav', body: 0x5b4b8a, trim: 0xd9c8ff, core: 0xe6d4ff, glow: 0xa060ff, speed: 24, up: 1.5, grav: -6, time: 0.9, rest: 1.6, wait: 'Invertendo a gravidade…', up2: true }); }
 }
 class BlackHole extends OrbLauncher {
-  constructor(game) { super(game, { id: 'buraco', name: 'Buraco negro', level: 5, hint: 'Toque: abre um buraco negro que engole tudo em volta' },
-    { type: 'hole', body: 0x4a4e5c, trim: 0xc9824a, core: 0x000000, glow: 0xff9a3a, speed: 22, up: 1, grav: -3, time: 1.4, rest: 2.4, wait: 'Comprimindo matéria…', up2: false }); }
+  constructor(game) { super(game, { id: 'buraco', name: 'Buraco negro', level: 5, hint: 'Toque: um ponto preto que engole tudo e vai crescendo' },
+    { type: 'hole', body: 0x4a4e5c, trim: 0x8a90a0, core: 0x000000, glow: 0x8aa0ff, speed: 22, up: 1, grav: -3, time: 1.4, rest: 2.4, wait: 'Comprimindo matéria…', up2: false }); }
 }
 
 // ---------------- C4 ----------------
@@ -269,25 +269,19 @@ class HolyGrenade extends Weapon {
 }
 
 // ---------------- projectiles ----------------
-let _disk = null;
-function diskTexture() {
-  if (_disk) return _disk;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
-  for (let i = 0; i < 900; i++) {
-    const r = 44 + Math.pow(Math.random(), 1.5) * 80, a = Math.random() * 6.283, k = 1 - (r - 44) / 84;
-    x.strokeStyle = `rgba(255,${Math.round(90 + 150 * k)},${Math.round(30 + 170 * k * k)},${0.25 + 0.6 * k * Math.random()})`; x.lineWidth = 1 + Math.random() * 2.5;
-    x.beginPath(); x.arc(128, 128, r, a, a + 0.4 + Math.random() * 1.2); x.stroke();
-  }
-  _disk = new THREE.CanvasTexture(cv); _disk.colorSpace = THREE.SRGBColorSpace; return _disk;
+let _veil = null;
+function veilTexture() { // soft darkness around the hole
+  if (_veil) return _veil;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), q = x.createRadialGradient(64, 64, 20, 64, 64, 64);
+  q.addColorStop(0, 'rgba(0,0,0,.85)'); q.addColorStop(0.35, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128);
+  _veil = new THREE.CanvasTexture(cv); return _veil;
 }
 export const specialMeshes = {
   hole: () => {
     const g = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), new THREE.MeshBasicMaterial({ color: 0x000000 })); g.add(core);
-    const mat = () => new THREE.MeshBasicMaterial({ map: diskTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    const disk = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), mat()); disk.rotation.x = -Math.PI / 2 + 0.6; g.add(disk);
-    const face = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.2, 48), glowMat(0xffc27a, 0.9)); g.add(face);
-    g.userData = { disk, face }; g.scale.setScalar(0.14); return g;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 22), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })); core.scale.setScalar(0.12); g.add(core);
+    const veil = new THREE.Sprite(new THREE.SpriteMaterial({ map: veilTexture(), transparent: true, depthWrite: false, fog: false })); veil.scale.setScalar(0.6); g.add(veil);
+    g.userData = { core, veil }; return g;
   },
   grav: () => {
     const g = new THREE.Group();
@@ -299,11 +293,14 @@ export const specialMeshes = {
   c4: () => c4Model(1.7),
   holy: () => holyModel(2.1),
 };
+// other modules add their projectiles here: type -> { update(g, p, dt), hit(g, p, what, point, normal, hit) }
+export const EXT = {};
 export const SPECIAL = new Set(['hole', 'grav', 'c4', 'holy']);
 export const specialGravity = { hole: -3, grav: -6 };
 
 // a special projectile touched something. Returns true when handled.
 export function specialHit(g, p, what, point, normal, hit) {
+  if (EXT[p.type]) return EXT[p.type].hit(g, p, what, point, normal, hit);
   if (p.type === 'hole' || p.type === 'grav') { openZone(g, p, point.addScaledVector(normal, p.type === 'hole' ? 1.6 : 0.8)); return true; }
   if (p.type === 'c4') {
     p.stuck = true; p.n = normal.clone(); p.vel.set(0, 0, 0); p.pos.copy(point).addScaledVector(normal, 0.05);
@@ -320,7 +317,7 @@ function openZone(g, p, at) {
   p.open = true; p.t = 0; p.tick = 0; p.pos.copy(at); p.vel.set(0, 0, 0); p.mesh.position.copy(at); p.mesh.rotation.set(0, 0, 0);
   const duel = !!g.duel;
   if (p.type === 'hole') {
-    p.R = duel ? 4.2 : 7; p.dur = duel ? 3.6 : 5.2; p.pos.y = Math.max(p.pos.y, g.terrain.heightAt(at.x, at.z) + 1.4);
+    p.R = 3; p.dur = duel ? 4.5 : 9; p.ate = 0; p.rad = 0.08; p.pos.y = Math.max(p.pos.y, g.terrain.heightAt(at.x, at.z) + (duel ? 1.2 : 2));
     p.thrust = g.audio.drone(false, { pos: p.pos }); g.toast('BURACO NEGRO!'); g.shake(0.4); g.haptic(0.6);
   } else {
     p.R = duel ? 4.5 : 6.5; p.dur = duel ? 4 : 6; p.chunks = 0;
@@ -333,47 +330,94 @@ function openZone(g, p, at) {
 // ornaments and machines of the steam museum hang on their own scripts: shake them loose instead of dragging them
 const fixed = b => b.held || b.prop === 'loco';
 
+// matter on its way into the black hole: light instanced cubes (not physics bodies), so hundreds can fly at once
+let _matter = null;
+function matter(g) {
+  if (!_matter) {
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), 460);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.count = 0; _matter = { m, list: [] };
+  }
+  if (_matter.m.parent !== g.scene) g.scene.add(_matter.m);
+  return _matter;
+}
+function addMatter(g, pos, color, size) {
+  const M = matter(g); if (M.list.length >= 460) return;
+  M.list.push({ p: pos.clone(), v: V3(R(-1, 1), R(-0.5, 1.5), R(-1, 1)), s: size, c: new THREE.Color(color), r: R(0, 6), w: R(-7, 7), t: 0 });
+}
+function flyMatter(g, p, rad, dt) {
+  const M = matter(g), d = V3(0, 0, 0), q = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4(), S = V3(0, 0, 0);
+  let n = 0;
+  for (let i = M.list.length - 1; i >= 0; i--) {
+    const o = M.list[i]; o.t += dt; o.r += o.w * dt;
+    d.copy(p.pos).sub(o.p); const L = d.length();
+    if (L < rad * 0.8 || o.t > 4) { M.list.splice(i, 1); continue; }
+    d.divideScalar(L); const a = 16 + 60 / (L + 0.6);
+    o.v.addScaledVector(d, a * dt); o.v.x -= d.z * a * 0.5 * dt; o.v.z += d.x * a * 0.5 * dt; o.v.multiplyScalar(1 - Math.min(0.9, dt * 1.6)); o.p.addScaledVector(o.v, dt);
+  }
+  for (const o of M.list) {
+    const L = o.p.distanceTo(p.pos), sq = Math.min(1, (L - rad * 0.6) / (rad + 1.2)), s = o.s * Math.max(0.12, sq), v = o.v.length();
+    // stretched along its flight as it gets close
+    if (sq < 0.8 && v > 1) q.setFromUnitVectors(V3(0, 0, 1), d.copy(o.v).divideScalar(v)); else q.setFromEuler(e.set(o.r, o.r * 0.7, 0));
+    m4.compose(o.p, q, S.set(s, s, s * (1 + (1 - sq) * 2.2))); M.m.setMatrixAt(n, m4); M.m.setColorAt(n, o.c); n++;
+  }
+  M.m.count = n; M.m.instanceMatrix.needsUpdate = true; if (M.m.instanceColor) M.m.instanceColor.needsUpdate = true;
+}
+export function clearMatter() { if (_matter) { _matter.list.length = 0; _matter.m.count = 0; } }
+
+// a black dot that keeps growing with everything it swallows, then collapses back into nothing
 function holeUpdate(g, p, dt) {
-  const k = Math.min(1, p.t / 0.6) * Math.min(1, Math.max(0, (p.dur - p.t) / 0.25)), u = p.mesh.userData, fx = g.fx, d = V3(0, 0, 0);
-  p.mesh.scale.setScalar(Math.max(0.05, k * (0.8 + 0.6 * Math.min(1, p.t / p.dur)) * (g.duel ? 0.75 : 1.15)));
-  u.disk.rotation.z -= dt * 5; u.face.quaternion.copy(g.camera.quaternion);
-  const reach = p.R * Math.min(1, 0.35 + p.t / p.dur * 0.9), ph = g.physics;
-  // loose things spiral in and vanish
-  for (const list of [ph.bodies, ph.props]) for (let i = list.length - 1; i >= 0; i--) {
-    const b = list[i]; if (b.dead) continue;
-    d.copy(p.pos).sub(b.pos); const L = d.length(); if (L > p.R * 1.7) continue;
-    if (fixed(b)) { if (L < p.R && Math.random() < dt * 3) g.damageProp(b, 45); continue; }
-    if (L < p.mesh.scale.x + 0.3 + Math.min(0.6, b.radius * 0.3)) { if (b.onFire) b.onFire.t = 1e9; if (b.value) g.addMoney(b.value, b.pos); if (b.prop === 'cabin' && g.vapor) g.vapor.ws.settled = false; ph.removeBody(b); p.ate = (p.ate || 0) + 1; continue; }
-    d.divideScalar(L); const a = 26 * (0.35 + p.R / (L + 1) * 0.5) * k;
-    b.sleeping = false; b.sleepT = 0; b.age = Math.min(b.age, 1);
-    b.vel.addScaledVector(d, a * dt); b.vel.x += -d.z * a * 0.45 * dt; b.vel.z += d.x * a * 0.45 * dt; b.vel.y -= G * dt * k;
-    b.vel.multiplyScalar(1 - Math.min(0.9, dt * 1.1));
-  }
-  // rips blocks off, nearest ones first as the reach grows
-  p.tick += dt;
-  while (p.tick > 0.04 && k > 0.5) {
-    p.tick -= 0.04;
-    for (let n = 0, got = 0; n < (g.duel ? 9 : 22) && got < 4; n++) {
-      d.set(R(-1, 1), R(-1, 1), R(-1, 1)); if (d.lengthSq() > 1) continue;
-      d.multiplyScalar(reach).add(p.pos); const c = worldToCell(d.x, d.y, d.z);
-      if (c < 0 || !g.world.mat[c]) continue;
-      const v = p.pos.clone().sub(d).normalize().multiplyScalar(R(5, 9)); got++;
-      g.world.damageCell(c, 1e7, { cause: 'kinetic', vel: v });
+  const duel = !!g.duel, ph = g.physics, d = V3(0, 0, 0), u = p.mesh.userData, left = p.dur - p.t;
+  p.ate = p.ate || 0;
+  const want = Math.min(duel ? 1.5 : 3.6, 0.1 + (duel ? 0.045 : 0.034) * Math.pow(p.ate, 0.63));
+  p.rad = (p.rad || 0.05) + (want - (p.rad || 0.05)) * Math.min(1, dt * 3);
+  const k = left < 0.35 ? Math.max(0, left / 0.35) : 1, rad = p.rad * k, reach = Math.min(duel ? 5 : 12, (duel ? 2.2 : 3) + p.rad * 2.6 + p.t * (duel ? 0.25 : 0.5));
+  u.core.scale.setScalar(Math.max(0.01, rad * (1 + Math.sin(p.t * 31) * 0.012))); u.veil.scale.setScalar(Math.max(0.01, rad * 4.4));
+  p.R = reach;
+  if (left > 0.35) {
+    // blocks: more and more per second as it grows
+    p.tick += dt;
+    while (p.tick > 1 / 30) {
+      p.tick -= 1 / 30;
+      const goal = (duel ? 2 : 4) + p.rad * (duel ? 1.5 : 4.5);
+      for (let n = 0, got = 0; n < 130 && got < goal; n++) {
+        d.set(R(-1, 1), R(-1, 1), R(-1, 1)); const l = d.length(); if (l > 1 || l < 0.01) continue;
+        d.multiplyScalar(reach * Math.pow(Math.random(), 0.35)).add(p.pos); const c = worldToCell(d.x, d.y, d.z);
+        if (c < 0 || !g.world.mat[c]) continue;
+        cellCenter(c, d); addMatter(g, d, g.world.tint[c], VOX * R(0.75, 1)); g.world.removeCell(c, { cause: 'suck' }); got++; p.ate++;
+      }
     }
+    // loose pieces, cars, barrels
+    for (const list of [ph.bodies, ph.props]) for (let i = list.length - 1; i >= 0; i--) {
+      const b = list[i]; if (b.dead) continue;
+      d.copy(p.pos).sub(b.pos); const L = d.length(); if (L > reach * 1.8) continue;
+      if (fixed(b)) { if (L < reach && Math.random() < dt * 5) g.damageProp(b, 45); continue; }
+      if (L < rad + 0.25 + Math.min(0.9, b.radius * 0.45)) {
+        if (b.onFire) b.onFire.t = 1e9; if (b.value) g.addMoney(b.value, b.pos); if (b.prop === 'cabin' && g.vapor) g.vapor.ws.settled = false;
+        if (b.kind === 'prop') for (let q = 0; q < 14; q++) addMatter(g, b.pos.clone().add(V3(R(-1, 1), R(-0.6, 0.6), R(-1, 1))), [0x30343c, 0xc8ccd2, 0xd8392b][q % 3], R(0.15, 0.4));
+        p.ate += b.kind === 'prop' ? 25 : Math.max(1, b.pieces.length); ph.removeBody(b); continue;
+      }
+      d.divideScalar(L); const a = 34 * (0.35 + reach / (L + 1) * 0.5);
+      b.sleeping = false; b.sleepT = 0; b.age = Math.min(b.age, 1);
+      b.vel.addScaledVector(d, a * dt); b.vel.x -= d.z * a * 0.4 * dt; b.vel.z += d.x * a * 0.4 * dt; b.vel.y -= G * dt; b.vel.multiplyScalar(1 - Math.min(0.9, dt * 1.2));
+    }
+    // even the ground goes
+    p.dig = (p.dig || 0) + dt;
+    if (p.dig > 0.5) {
+      p.dig = 0; const gh = g.terrain.heightAt(p.pos.x, p.pos.z);
+      if (p.pos.y - gh < reach) { g.crater(p.pos.x, p.pos.z, 1 + p.rad * 1.3, duel ? 0.1 : 0.32); for (let i = 0; i < 7; i++) addMatter(g, V3(p.pos.x + R(-2, 2), gh + 0.1, p.pos.z + R(-2, 2)), 0x5a3c22, R(0.15, 0.35)); }
+      if (p.ate > 10) g.audio.play('crumble', { pos: p.pos, vol: 0.45, rate: 0.8, lowpass: 1500 });
+    }
+    g.shake(dt * (0.8 + p.rad * 0.5));
   }
-  for (let i = 0; i < 3; i++) { const a = R(0, 6.283), r = R(0.6, 1) * p.R * 0.8, s = p.pos.clone().add(V3(Math.cos(a) * r, R(-0.6, 0.6) * r * 0.5, Math.sin(a) * r)), v = p.pos.clone().sub(s).multiplyScalar(2.2); fx.spark(s, v.add(V3(-Math.sin(a) * 3, 0, Math.cos(a) * 3)), { size: 0.09, life: 0.42, g: 0 }); }
-  if (Math.random() < 0.3) fx.dust(p.pos.clone().add(V3(R(-1, 1) * p.R, R(-1, 0.5) * 2, R(-1, 1) * p.R)), [0.6, 0.55, 0.5], { a: 0.3, s0: 1.2, s1: 0.3, life: 0.8 });
-  g.shake(dt * 1.2);
+  flyMatter(g, p, Math.max(0.1, rad), dt);
   // people get dragged too
-  const pull = (b, f) => { d.copy(p.pos).sub(b.pos); d.y -= 1; const L = d.length(); if (L > p.R * 1.5 || L < 0.6) return L; b.vel.addScaledVector(d.divideScalar(L), f * k * (1.2 - L / (p.R * 1.5)) * dt); return L; };
-  if (!g.duel) pull(g.player, 62);
-  else for (const b of people(g)) { if (!b.vel) continue; const L = pull(b, 34); if (L < p.R) b.knockT = Math.max(b.knockT || 0, 0.2); if (L < 2.2 && (b.holeT || 0) < performance.now()) { b.holeT = performance.now() + 600; g.duel.damage(b, 6, 'buraco negro', b.pos.clone().add(V3(0, 1.8, 0))); } }
-  if (p.t >= p.dur) {
-    p.dead = true; p.exploded = true;
-    const at = p.pos.clone();
-    fx.flashSprite(at, 14, [0.8, 0.85, 1], 0.2); fx.shockwave(at, p.R * 2.2, 0.6); g.audio.zap(1, { pos: at });
-    g.explode(at, g.duel ? 0.9 : 1.2, g.duel ? 3 : 4, { source: 'hole' });
-    if (!g.duel) g.crater(at.x, at.z, 2.6, 1.6);
+  const pull = (b, f) => { d.copy(p.pos).sub(b.pos); d.y -= 1; const L = d.length(); if (L > reach * 1.5 || L < 0.6) return L; b.vel.addScaledVector(d.divideScalar(L), f * k * (1.2 - L / (reach * 1.5)) * dt); return L; };
+  if (!duel) { if (g.player.pos.distanceTo(p.pos) > rad + 5) pull(g.player, 34); }
+  else for (const b of people(g)) { if (!b.vel) continue; const L = pull(b, 34); if (L < reach) b.knockT = Math.max(b.knockT || 0, 0.2); if (L < 1.2 + rad && (b.holeT || 0) < performance.now()) { b.holeT = performance.now() + 600; g.duel.damage(b, 7, 'buraco negro', b.pos.clone().add(V3(0, 1.8, 0))); } }
+  if (left <= 0) {
+    p.dead = true; p.exploded = true; clearMatter();
+    g.fx.flashSprite(p.pos, 5, [1, 1, 1], 0.12); g.fx.shockwave(p.pos, reach * 2, 0.6);
+    g.audio.play('pop', { pos: p.pos, vol: 1, rate: 0.4, reverb: 0.8 }); g.audio.thump(1.4, { pos: p.pos }); g.shake(0.5); g.haptic(0.7);
     if (p.ate > 15) g.toast(`ENGOLIU ${p.ate} PEDAÇOS!`);
   }
 }
@@ -425,6 +469,7 @@ function gravUpdate(g, p, dt) {
 
 // per-frame behaviour. Returns true if the projectile must not fly this frame.
 export function specialUpdate(g, p, dt) {
+  if (EXT[p.type]) return EXT[p.type].update(g, p, dt);
   if (p.open) { p.t += dt; if (p.type === 'hole') holeUpdate(g, p, dt); else gravUpdate(g, p, dt); return true; }
   if (p.type === 'hole' && p.age > 1.5 || p.type === 'grav' && p.age > 1.8) { openZone(g, p, p.pos.clone()); return true; }
   if (p.type === 'c4') {
@@ -466,7 +511,7 @@ export function specialUpdate(g, p, dt) {
   }
   return false;
 }
-export function specialClear(g, p) { if (p.holder) g.scene.remove(p.holder); }
+export function specialClear(g, p) { if (p.type === 'hole') clearMatter(); if (p.holder) g.scene.remove(p.holder); }
 
 // ---------------- sounds (all synthetic) ----------------
 Object.assign(Audio.prototype, {

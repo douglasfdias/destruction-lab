@@ -9,6 +9,7 @@ import { makeMaterialTextures, makeCrackTexture, makeGroundTexture, makeParticle
 import { makeWeapons, setSleeveColor, chickenModel, nukeModel, anvilModel } from './weapons.js';
 import { Vapor, buildVapor } from './vapor.js';
 import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, specialClear } from './arsenal.js';
+import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -53,30 +54,8 @@ const QUALITY = {
   alta: { name: 'Alta', pr: 2, shadows: true, shadowSize: 2048, maxBodies: 320, maxFrozen: 5000, maxParticles: 2200, maxChips: 800, debris: 90, fx: 1 },
 };
 
-// weapon icons (24x24 strokes)
-const WICON = {
-  pedra: '<path d="M5 15l3-7 7-2 5 6-3 7H8z"/>',
-  estilingue: '<path d="M12 22v-9M12 13L6 4M12 13l6-9M6 4h12"/>',
-  pistola: '<path d="M3 8h17v4H11l-1 7H6l1-7H3z"/>',
-  smg: '<path d="M2 9h18v3H9v7H6v-7H2zM12 12v5M20 9v-2"/>',
-  shotgun: '<path d="M1 10h22M1 13h15l-3 5H9"/>',
-  rifle50: '<path d="M1 12h22M5 12v4M9 9h5M18 12v-3"/>',
-  granada: '<circle cx="11" cy="14" r="6"/><path d="M11 8V5h4"/>',
-  canhao: '<path d="M4 14l14-7 2 4-13 6z"/><circle cx="8" cy="18" r="3"/>',
-  rpg: '<path d="M3 15l14-8 3 3-14 8zM17 7l4-2M6 18l-2 3"/>',
-  fuzil: '<path d="M1 10h4l1-1h11v1h6v1.5h-6M6 10.5l-1 3.5-3 2M11 11v3l1.5 1M13.5 11.5c.5 3 1.5 5 3.5 6.5"/>',
-  galinha: '<path d="M7 20h9a5 5 0 0 0 2-9l-2-4h-3l-1 3H7a4 4 0 0 0 0 10zM13 4l1-2 1 2M10 20v2M14 20v2"/>',
-  tesla: '<path d="M13 2L5 13h6l-2 9 9-12h-6z"/>',
-  bigorna: '<path d="M3 7h14l4 3h-6v3l3 4H6l3-4v-3H5z"/>',
-  bola: '<circle cx="13" cy="15" r="6"/><path d="M13 9V2M10 2h6"/>',
-  c4: '<rect x="3" y="7" width="18" height="12" rx="1"/><path d="M9 7v12M15 7v12M12 7V3h4"/><circle cx="12" cy="13" r="1.2"/>',
-  antigrav: '<path d="M12 14V3M8 7l4-4 4 4M5 13V8M19 13V8"/><path d="M4 18c3 3 13 3 16 0M7 15h10"/>',
-  buraco: '<circle cx="12" cy="12" r="4" fill="currentColor"/><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(-20 12 12)"/>',
-  plasma: '<path d="M2 8h11l3 2v4l-3 2H2zM6 16v4M16 12h2M19 7l3-2M20 12h3M19 17l3 2"/>',
-  santa: '<circle cx="12" cy="16" r="6"/><path d="M12 10V3M9 5.5h6M6 16h12"/>',
-  nuke: '<circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="1"/><path d="M13.5 14.6L16.2 19.4A8.5 8.5 0 0 1 7.8 19.4L10.5 14.6A3 3 0 0 0 13.5 14.6ZM9.0 12.0L3.5 12.0A8.5 8.5 0 0 1 7.7 4.6L10.5 9.4A3 3 0 0 0 9.0 12.0ZM13.5 9.4L16.2 4.6A8.5 8.5 0 0 1 20.5 12.0L15.0 12.0A3 3 0 0 0 13.5 9.4Z"/>',
-};
-const weaponIcon = (id, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WICON[id] || ''}</svg>`;
+// weapon icons: 3D renders of each weapon in one sheet (icons.webp, 5 columns, in the order of the categories)
+const weaponIcon = (id, s = 24) => { const n = Math.max(0, WORDER_UI.indexOf(id)); return `<span class="wimg" style="width:${s}px;height:${s}px;background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 25}%" aria-hidden="true"></span>`; };
 
 class Game {
   constructor() {
@@ -230,7 +209,7 @@ class Game {
     for (let x = -66; x <= 66; x += R(10, 15)) place(x, R(-46, -54), R(8, 13), R(8, 12), R(10, 30));
     // sides
     for (let z = -36; z <= 6; z += R(10, 14)) { place(R(-44, -50), z, R(8, 12), R(8, 12), R(7, 16)); place(R(36, 42), z, R(8, 12), R(8, 12), R(7, 16)); }
-    s.add(bg);
+    this.city = bg; s.add(bg);
     // trees
     const trunkG = new THREE.CylinderGeometry(0.15, 0.22, 2.4, 6); trunkG.translate(0, 1.2, 0);
     const crownG = new THREE.IcosahedronGeometry(1.6, 0); crownG.translate(0, 3.4, 0);
@@ -303,6 +282,8 @@ class Game {
     for (const p of this.projectiles) { this.scene.remove(p.mesh); if (p.thrust) p.thrust.stop(); specialClear(this, p); }
     this.projectiles.length = 0;
     if (this.vapor) { this.vapor.dispose(); this.vapor = null; }
+    wildReset(this);
+    if (this.city) this.city.visible = this.layout !== VAPOR; // the steam museum stands in the woods
     // Laboratório: blocks over a deep hole have nothing under them
     this.world.undermined = this.duel ? null : c => { const p = cellCenter(c, this._um || (this._um = new THREE.Vector3())); return this.terrain.heightAt(p.x, p.z) < -1.15; };
     this.physics.clear();
@@ -331,6 +312,7 @@ class Game {
     this.world.buildLevel(this.layout);
     this.world.buildMeshes(this.q);
     this.world.dirty = false;
+    this.waves = [];
     this.money = 0; this.combo = 0; this.collapsedToast = false; this.flatToast = false;
     this.wind.set(0, 0, 0);
     this.timers.length = 0;
@@ -700,9 +682,12 @@ class Game {
     this.fx.removeCellDecals(c);
     this.physics.queueWake(pos);
     this.addMoney(def.value, pos);
+    if (info.cause === 'suck') { this.frozen.delete(c); return; }
+    if (this.frozen.delete(c)) { shatterFrozen(this, c, pos); m = MAT.GLASS; const f = this.frameRemovals.get(m) || { n: 0, pos: new THREE.Vector3() }; f.n++; f.pos.add(pos); this.frameRemovals.set(m, f); return; }
     // sound batching per material
     const fr = this.frameRemovals.get(m) || { n: 0, pos: new THREE.Vector3() };
     fr.n++; fr.pos.add(pos); this.frameRemovals.set(m, fr);
+    if (info.light) { if (Math.random() < 0.25) this.fx.chip(pos, info.vel, R(0.08, 0.2), def.chip); return; } // vaporised by a huge blast
     if (m === MAT.GLASS) {
       const n = info.cause === 'explosion' ? 5 : 9;
       for (let i = 0; i < n; i++) {
@@ -1052,7 +1037,7 @@ class Game {
     if (boh && boh.t < bt) {
       const point = p.pos.clone().addScaledVector(dir, boh.t), sp = p.vel.length();
       if (p.type === 'rocket') { this.explode(point, 1.6, 4.6, { source: 'rocket' }); p.dead = true; p.exploded = true; return; }
-      if ((p.type === 'hole' || p.type === 'grav') && specialHit(this, p, 'boss', point, dir.clone().negate(), null)) return;
+      if ((p.type === 'hole' || p.type === 'grav' || p.type === 'meteor' || p.type === 'twister') && specialHit(this, p, 'boss', point, dir.clone().negate(), null)) return;
       if (p.type === 'nuke') { this.nukeBlast(point); p.dead = true; p.exploded = true; return; }
       if (p.type === 'anvil' && !p.hitBoss) {
         // BONK: big hit, knocked flat, and the anvil keeps falling
@@ -1348,6 +1333,11 @@ class Game {
   }
 
   // ---------------- explosions ----------------
+  // break every block around a point (scrap thrown by the magnet in the Duel)
+  explodeCells(p, r) {
+    const n = Math.ceil(r / VOX), t = new THREE.Vector3();
+    for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (let c = -n; c <= n; c++) { const q = worldToCell(p.x + a * VOX, p.y + b * VOX, p.z + c * VOX); if (q >= 0 && this.world.mat[q] && cellCenter(q, t).distanceTo(p) <= r) this.world.damageCell(q, 220, { cause: 'impact', vel: new THREE.Vector3(R(-4, 4), R(1, 5), R(-4, 4)) }); }
+  }
   // dig a hole. In the Laboratório a deep one also undermines what stands on it
   crater(x, z, r, depth) { this.terrain.crater(x, z, r, depth); if (!this.duel) this.world.dirty = true; }
 
@@ -1382,13 +1372,19 @@ class Game {
       todo.push({ c, dmg, d, att, fall });
     }
     let destroyedN = 0, glassN = 0;
-    for (const t of todo) {
-      if (!world.mat[t.c]) continue;
-      cellCenter(t.c, tmp);
-      const v = tmp.clone().sub(pos).normalize().multiplyScalar((4 + 22 * P * t.fall) * R(0.6, 1.2)).add(new THREE.Vector3(0, R(1.5, 4.5) * P, 0));
+    const huge = R0 > 9;
+    const hitCell = t => {
+      if (!world.mat[t.c]) return;
+      const v = cellCenter(t.c, new THREE.Vector3()).sub(pos).normalize().multiplyScalar((4 + 22 * P * t.fall) * R(0.6, 1.2)).add(new THREE.Vector3(0, R(1.5, 4.5) * P, 0));
       const m = world.mat[t.c];
-      if (world.damageCell(t.c, t.dmg, { cause: 'explosion', vel: v })) { destroyedN++; if (m === MAT.GLASS) glassN++; }
-    }
+      if (world.damageCell(t.c, t.dmg, { cause: 'explosion', vel: v, light: huge && Math.random() < 0.7 })) { destroyedN++; if (m === MAT.GLASS) glassN++; }
+    };
+    if (huge) { // the blast front travels outward over a few frames instead of breaking thousands of blocks in one
+      todo.sort((a, b) => a.d - b.d);
+      const n = 9, size = Math.ceil(todo.length / n);
+      this.waves.push({ todo, i: 0, size, fn: hitCell });
+      destroyedN = 40;
+    } else for (const t of todo) hitCell(t);
     // glass further away shatters from the pressure wave
     const gr = Math.ceil(R0 * 1.8 / VOX);
     if (R0 > 7) { // huge blasts: scan the glass that exists instead of every cell of a giant cube
@@ -1625,15 +1621,19 @@ class Game {
   buildHUD() {
     const lvColors = ['#8BD3E6', '#9BE36B', '#FFC531', '#FF8A2A', '#FF4D4D', '#C77DFF'];
     this.lvColors = lvColors;
-    // weapons as icons: a small 5x3 grid that opens under the weapon button (the name shows up top when you pick one)
-    const grid = $('wgrid');
+    // arsenal: one tab per category, big cards with a 3D picture and the name
+    const panel = $('wgrid'), tabs = document.createElement('div'), grid = document.createElement('div');
+    tabs.className = 'wtabs'; grid.className = 'wcards'; panel.append(tabs, grid);
+    const tap = (el, fn) => { const h = e => { e.stopPropagation(); if (e.type === 'touchstart') e.preventDefault(); this.audio.resume(); fn(); }; el.addEventListener('click', h); el.addEventListener('touchstart', h, { passive: false }); };
+    CATS.forEach(c => {
+      const t = document.createElement('button'); t.className = 'wtab'; t.dataset.cat = c.id; t.style.setProperty('--c', c.color); t.textContent = c.name; tap(t, () => { this.showCat(c.id); this.audio.play('ui', { vol: 0.25 }); }); tabs.appendChild(t);
+    });
+    const x = document.createElement('button'); x.className = 'wtab wclose'; x.setAttribute('aria-label', 'Fechar'); x.textContent = '✕'; tap(x, () => this.closeArsenal()); tabs.appendChild(x);
     this.weapons.forEach((w, i) => {
-      const b = document.createElement('button');
-      b.className = 'wcard'; b.setAttribute('aria-label', w.name); b.title = w.name;
-      b.innerHTML = weaponIcon(w.id, 24) + '<span class="stock"></span>';
-      const pick = e => { e.stopPropagation(); if (e.type === 'touchstart') e.preventDefault(); this.selectWeapon(i); this.closeArsenal(); };
-      b.addEventListener('click', pick); b.addEventListener('touchstart', pick, { passive: false });
-      grid.appendChild(b);
+      const c = CATS.find(k => k.ids.includes(w.id)), b = document.createElement('button');
+      b.className = 'wcard'; b.dataset.cat = c.id; b.style.setProperty('--c', c.color); b.setAttribute('aria-label', w.name);
+      b.innerHTML = weaponIcon(w.id, 58) + `<span class="nm">${w.name}</span><span class="stock"></span>`;
+      tap(b, () => { this.selectWeapon(i); this.closeArsenal(); }); grid.appendChild(b);
     });
     // touchstart (not click): phones don't send clicks while another finger is down, e.g. on the joystick
     const on = (id, fn) => { const el = $(id); el.addEventListener('click', e => { e.stopPropagation(); this.audio.resume(); fn(); }); el.addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); this.audio.resume(); fn(); }, { passive: false }); };
@@ -1705,6 +1705,7 @@ class Game {
     $('hud').style.visibility = 'visible';
     this.started = true;
     this.setMode(mode, opts);
+    this.warmUp();
     this.startTime = performance.now();
   }
 
@@ -1740,6 +1741,22 @@ class Game {
     this._ammoKey = null;
   }
 
+  // Compiles the materials of projectiles and effects behind the loading of the first match, so the first
+  // nuke (or duck) doesn't freeze the screen while the phone prepares them. The group is kept: that keeps the programs alive
+  warmUp() {
+    if (this._warm) return;
+    const g = this._warm = new THREE.Group();
+    for (const k of Object.keys(this.projMeshes)) g.add(this.projMeshes[k]());
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, depthWrite: false })));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+    const lam = o => new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial(o));
+    g.add(lam({ transparent: true, depthWrite: false }));
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), 1); im.setColorAt(0, new THREE.Color()); g.add(im);
+    g.position.set(0, -900, 0); this.scene.add(g);
+    try { this.renderer.compile(this.scene, this.camera); this.renderer.compile(this.vmScene, this.vmCam); } catch (e) { console.warn(e); }
+    this.scene.remove(g);
+  }
+
   toMenu() {
     if (this.duel) { this.duel.dispose(); this.duel = null; }
     for (const w of this.weapons) w.unequip();
@@ -1759,7 +1776,8 @@ class Game {
     } catch (e) {}
   }
 
-  openArsenal() { const g = $('wgrid'); const open = g.style.display !== 'grid'; g.style.display = open ? 'grid' : 'none'; }
+  openArsenal() { const g = $('wgrid'); const open = g.style.display !== 'flex'; if (open) this.showCat(CATS.find(c => c.ids.includes(this.weapons[this.wi].id)).id); g.style.display = open ? 'flex' : 'none'; }
+  showCat(id) { document.querySelectorAll('#wgrid .wtab').forEach(t => t.classList.toggle('on', t.dataset.cat === id)); document.querySelectorAll('#wgrid .wcard').forEach(c => { c.style.display = c.dataset.cat === id ? '' : 'none'; }); }
   closeArsenal() { $('wgrid').style.display = 'none'; this.arsenalOpen = false; }
 
   updateWeaponCard() {
@@ -1767,7 +1785,7 @@ class Game {
     $('wlevel').textContent = 'NÍVEL ' + w.level;
     $('wlevel').style.background = this.lvColors[w.level - 1];
     $('wname').textContent = w.name;
-    $('wicon').innerHTML = weaponIcon(w.id, 26);
+    $('wicon').innerHTML = weaponIcon(w.id, 38);
     $('zoom').style.display = 'flex';
     document.querySelectorAll('.wcard').forEach((b, i) => b.classList.toggle('on', i === this.wi));
     if (this._lastWid !== undefined && this._lastWid !== w.id) this.notice(w.name);
@@ -1854,6 +1872,8 @@ class Game {
       this.updateProjectiles(dt);
       for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
       const P0 = performance.now();
+      wildTick(this, dt);
+      for (let i = this.waves.length - 1; i >= 0; i--) { const w = this.waves[i], e = Math.min(w.todo.length, w.i + w.size); while (w.i < e) w.fn(w.todo[w.i++]); if (w.i >= w.todo.length) this.waves.splice(i, 1); }
       if (this.vapor) this.vapor.update(dt);
       this.world.updateCrumble(dt);
       this.world.integrity();

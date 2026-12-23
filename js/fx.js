@@ -272,7 +272,7 @@ export class FX {
 
   light(pos, intensity, dur, color = 0xffa040) {
     let best = this.lights[0];
-    for (const l of this.lights) if (l.userData.t / l.userData.dur > best.userData.t / best.userData.dur) best = l;
+    for (const l of this.lights) if (!(this.mush.length && l === this.lights[2]) && l.userData.t / l.userData.dur > best.userData.t / best.userData.dur) best = l;
     best.position.copy(pos); best.color.setHex(color);
     best.userData = { t: 0, dur, peak: intensity };
     best.distance = 8 + Math.sqrt(intensity) * 3;
@@ -314,7 +314,7 @@ export class FX {
     for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; skirt.push(puff(skirtM, Math.cos(a), 0.4, Math.sin(a), 1)); skirt[i].userData.a = a; }
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; glow.push(puff(glowM, Math.cos(a), 0, Math.sin(a), 1)); glow[i].userData.a = a; }
     const core = puff(glowM, 0, 0, 0, 1);
-    const light = new THREE.PointLight(0x7dff4a, 0, 60 * s, 1.4); g.add(light);
+    const light = this.lights[2]; // borrowed while the cloud lives. (Adding a light to the scene recompiles every material: that froze the screen)
     for (const o of g.children) o.castShadow = false;
     this.scene.add(g);
     this.mush.push({ g, s, t: 0, capM, stemM, skirtM, glowM, ring, dome, stem, skirt, glow, core, light });
@@ -350,7 +350,7 @@ export class FX {
       // radioactive glow: comes in as the fire cools, pulses
       const gl = cl((t - 1.2) / 1.5) * fade * (0.75 + 0.25 * Math.sin(t * 4));
       m.glowM.opacity = 0.6 * gl;
-      m.light.position.set(0, H, 0); m.light.intensity = (t < 0.4 ? 0 : 60) * gl;
+      m.light.position.set(m.g.position.x, m.g.position.y + H, m.g.position.z); if (t > 1.2) { m.light.userData.t = 1; m.light.userData.dur = 0.1; m.light.color.setHex(0x7dff4a); m.light.distance = 60 * s; m.light.intensity = 60 * gl; }
     }
   }
 
@@ -392,6 +392,7 @@ export class FX {
     if (this.chipMesh.instanceColor) this.chipMesh.instanceColor.needsUpdate = true;
     // lights
     for (const l of this.lights) {
+      if (this.mush.length && l === this.lights[2] && this.mush[this.mush.length - 1].t > 1.2) continue;
       const u = l.userData;
       u.t += dt;
       const k = u.t / u.dur;
