@@ -112,6 +112,15 @@ class Game {
     window.addEventListener('resize', () => this.onResize());
   }
 
+  // k: 0 = day, 1 = the sky gone dark; ember: a red pulse from the last impact. Only light levels change, so nothing recompiles
+  setGloom(k, ember = 0) {
+    const L = (a, b) => a + (b - a) * k, C = this._gc || (this._gc = { sun: [new THREE.Color(0xfff0dc), new THREE.Color(0xff6a3a)], sky: [new THREE.Color(0xd6e6ff), new THREE.Color(0x8a86b8)], fog: [new THREE.Color(0xcfdcea), new THREE.Color(0x2a1716)] });
+    this.sun.intensity = L(2.6, 0.7); this.sun.color.lerpColors(C.sun[0], C.sun[1], k); this.hemi.intensity = L(0.9, 0.85 + ember * 0.5); this.hemi.color.lerpColors(C.sky[0], C.sky[1], k);
+    this.scene.environmentIntensity = L(1, 0.32); this.vmScene.environmentIntensity = L(1, 0.35); this.scene.fog.color.lerpColors(C.fog[0], C.fog[1], k);
+    for (const [o, i] of this.vmDay) o.intensity = i * L(1, 0.42);
+    const u = this.sky.material.uniforms; u.gloom.value = k; u.ember.value = ember;
+  }
+
   onResize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h);
@@ -130,9 +139,9 @@ class Game {
     // sky dome
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: new THREE.Vector3(-0.5, 0.42, -0.75).normalize() } },
+      uniforms: { sunDir: { value: new THREE.Vector3(-0.5, 0.42, -0.75).normalize() }, gloom: { value: 0 }, ember: { value: 0 } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 sunDir; varying vec3 vP;
+      fragmentShader: `uniform vec3 sunDir; uniform float gloom, ember; varying vec3 vP;
         void main(){
           float h = max(vP.y, 0.0);
           vec3 top = vec3(0.24,0.45,0.82), mid = vec3(0.55,0.72,0.92), hor = vec3(0.92,0.86,0.78);
@@ -140,6 +149,10 @@ class Game {
           if (vP.y < 0.0) c = hor * 0.9;
           float s = max(dot(vP, sunDir), 0.0);
           c += vec3(1.0,0.85,0.6) * (pow(s, 300.0) * 3.0 + pow(s, 12.0) * 0.25);
+          // stormy dusk while the meteors fall: nearly black above, embers along the horizon, a dim red sun
+          vec3 d = mix(vec3(0.34,0.11,0.045) * (1.0 + ember), vec3(0.085,0.05,0.075), smoothstep(0.0, 0.3, h)); d = mix(d, vec3(0.022,0.024,0.05), smoothstep(0.22, 0.8, h));
+          d += vec3(1.0,0.3,0.1) * (pow(s, 300.0) * 0.8 + pow(s, 14.0) * 0.14);
+          c = mix(c, d, gloom);
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -151,7 +164,7 @@ class Game {
     const envScene = new THREE.Scene(); envScene.add(this.sky.clone());
     scene.environment = pm.fromScene(envScene, 0.04).texture;
     // lights
-    const hemi = new THREE.HemisphereLight(0xd6e6ff, 0x6a7a55, 0.9);
+    const hemi = this.hemi = new THREE.HemisphereLight(0xd6e6ff, 0x6a7a55, 0.9);
     scene.add(hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
     sun.position.set(-18, 26, -22).normalize().multiplyScalar(40).add(new THREE.Vector3(0, 0, 0));
@@ -180,7 +193,7 @@ class Game {
     const vd = new THREE.DirectionalLight(0xfff0dc, 1.8); vd.position.set(-1, 2, 1); this.vmScene.add(vd);
     this.vmLight = new THREE.PointLight(0xffb060, 0, 3, 2); this.vmLight.position.set(0.15, 0, -0.8);
     this.vmScene.add(this.vmLight);
-    this.vmScene.environment = scene.environment;
+    this.vmScene.environment = scene.environment; this.vmDay = this.vmScene.children.filter(o => o.isLight && o !== this.vmLight).map(o => [o, o.intensity]);
     // world event hooks
     this.world.listeners.removed = (c, m, info) => this.onCellRemoved(c, m, info);
     this.world.listeners.chunk = cells => this.onChunk(cells);

@@ -173,9 +173,9 @@ class Meteors extends Weapon {
       const a = R(0, 6.283), r = i ? Math.sqrt(Math.random()) * (duel ? 2.6 : i % 4 && i < 10 ? 7 : 3) : 0, q = at.clone().add(V3(Math.cos(a) * r, 0, Math.sin(a) * r));
       g.spawnProjectile('meteor', q.addScaledVector(dir, -34 * (duel ? [2.5, 3.2, 3.9, 4.85][i] : FALL[i])), dir.clone().multiplyScalar(34)).n = i;
     }
-    g.audio.omen(duel ? 6.5 : 0); g.toast('CHUVA DE METEOROS!'); g.haptic(0.4); this.cast = 0;
+    g.audio.omen(duel ? 6.5 : 0); g.toast('CHUVA DE METEOROS!'); g.haptic(0.4); this.cast = 0; g.gloomT = duel ? 6 : 9.4;
     g.audio.play('sparkle', { vol: 0.4, rate: 0.8 }); g.audio.play('whooshbig', { vol: 0.5, rate: 0.7 });
-    for (let k = 0; k < 5; k++) g.later(0.75 + k * 0.05, () => g.fx.tracer(this.muzzleWorld(), at.clone().add(V3(0, 55, 0)), 0.05, 0.12, 0xffa040)); // the spell shoots up to the sky
+    for (let k = 0; k < 5; k++) g.later(0.75 + k * 0.05, () => g.fx.tracer(this.muzzleWorld(), at.clone().add(V3(0, 55, 0)), 0.012, 0.16, 0xffa040)); // the spell shoots up to the sky
     this.play('cool', duel ? 4 : 6.5, () => this.prep());
   }
   pose(dt) { // a loop in the air, then the wand points at the sky and stays lit while the rocks fall
@@ -193,7 +193,7 @@ specialMeshes.meteor = () => {
 specialGravity.meteor = -0.001;
 EXT.meteor = {
   update(g, p, dt) { if (!p.roar && p.pos.y < 50) { p.roar = true; g.audio.meteorFall(p.n, { pos: V3(p.pos.x, 4, p.pos.z) }); } p.trailAcc += dt; while (p.trailAcc > 0.035) { p.trailAcc -= 0.035; if (p.pos.y < 45) { g.fx.fireball(p.pos, { s0: 1.1, s1: 0.4, life: 0.35, vy: 0 }); if (Math.random() < 0.5) g.fx.smoke(p.pos, { dark: 0.25, s0: 0.5, s1: 1.8, life: 1.2, a: 0.4, vy: 0.3 }); } } if (p.age > 12) p.dead = true; return false; },
-  hit(g, p, what, point, normal) { p.dead = true; p.exploded = true; const duel = !!g.duel; g.explode(point.addScaledVector(normal, 0.25), duel ? 0.9 : 1.25, duel ? 2.9 : 4, { source: 'meteor' }); g.audio.meteorBoom(p.n, { pos: p.pos }); return true; },
+  hit(g, p, what, point, normal) { p.dead = true; p.exploded = true; const duel = !!g.duel; g.explode(point.addScaledVector(normal, 0.25), duel ? 0.9 : 1.25, duel ? 2.9 : 4, { source: 'meteor' }); g.audio.meteorBoom(p.n, { pos: p.pos }); g.ember = p.n % 4 === 0 || p.n === 10 ? 1 : Math.max(g.ember, 0.5); return true; },
 };
 
 // ---------------- Tornado ----------------
@@ -332,9 +332,13 @@ EXT.duck = {
 for (const t of ['meteor', 'twister', 'duck']) SPECIAL.add(t);
 
 // ---------------- every frame ----------------
-export function wildReset(g) { g.audio.omenStop(0.4); g.frozen = new Set(); g.flung = []; for (const i of g.iceBoxes || []) g.scene.remove(i.m); g.iceBoxes = []; g.clockT = g.clockT || 0; }
+export function wildReset(g) { g.gloomT = g.gloom = g.ember = 0; g.setGloom(0); g.audio.omenStop(0.4); g.frozen = new Set(); g.flung = []; for (const i of g.iceBoxes || []) g.scene.remove(i.m); g.iceBoxes = []; g.clockT = g.clockT || 0; }
 export function wildTick(g, dt) {
   g.clockT += dt;
+  if (g.gloomT > 0 || g.gloom > 0) { // daylight fades when the spell reaches the sky and comes back after the last rock
+    g.gloomT -= dt; const full = g.duel ? 5.4 : 8.8, on = g.gloomT > 0 && g.gloomT < full; g.ember *= Math.exp(-dt * 3);
+    g.gloom = on ? Math.min(g.duel ? 0.75 : 1, g.gloom + dt / 1.3) : g.gloomT > 0 ? g.gloom : Math.max(0, g.gloom - dt / 2.5); const k = g.gloom; g.setGloom(k * k * (3 - 2 * k), g.ember);
+  }
   for (let i = g.iceBoxes.length - 1; i >= 0; i--) { const o = g.iceBoxes[i]; o.m.position.copy(o.b.pos).add(V3(0, 1, 0)); if (o.b.iceT < g.clockT || o.b.ko) { for (let k = 0; k < 14; k++) g.fx.shard(o.m.position.clone().add(V3(R(-0.4, 0.4), R(-0.9, 0.9), R(-0.4, 0.4))), V3(R(-3, 3), R(1, 4), R(-3, 3))); g.audio.play('glassbreak', { pos: o.m.position, vol: 0.7 }); g.scene.remove(o.m); g.iceBoxes.splice(i, 1); } }
   // things thrown by the magnet smash through walls
   const p = V3(0, 0, 0);
