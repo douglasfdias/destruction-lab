@@ -7,7 +7,7 @@ export const OX = -24, OZ = -26; // world position of cell (0,0,0) corner
 
 // material table
 export const MAT = {
-  EMPTY: 0, CONCRETE: 1, BRICK: 2, PLASTER: 3, WOOD: 4, GLASS: 5, TILE: 6, METAL: 7, FOUND: 8, STONE: 9, TRIM: 10,
+  EMPTY: 0, CONCRETE: 1, BRICK: 2, PLASTER: 3, WOOD: 4, GLASS: 5, TILE: 6, METAL: 7, FOUND: 8, STONE: 9, TRIM: 10, ROCK: 11,
 };
 export const MATS = [
   null,
@@ -21,6 +21,7 @@ export const MATS = [
   { name: 'fundação', hp: 900, color: 0x8f8f8a, tex: 'concrete', value: 60, span: 99, brittle: 30, density: 2.4, chip: 0x8f8f8a, dust: [0.6, 0.6, 0.58], snd: 'crumble', hit: 'hit', block: 0.95 },
   { name: 'pedra', hp: 200, color: 0x8b8a86, tex: 'concrete', value: 0, span: 99, brittle: 30, density: 2.6, chip: 0x8b8a86, dust: [0.6, 0.6, 0.6], snd: 'stones', hit: 'stones', block: 0.9 },
   { name: 'acabamento', hp: 22, color: 0xf4f1ea, tex: 'wood', value: 35, span: 3, brittle: 6, density: 0.7, chip: 0xf4f1ea, dust: [0.8, 0.78, 0.74], snd: 'woodbreak', hit: 'woodhit', block: 0.4 },
+  { name: 'pedra bruta', hp: 110, color: 0x9b9890, tex: 'rock', value: 110, span: 8, brittle: 7, density: 2.5, chip: 0x8b8a86, dust: [0.66, 0.65, 0.62], snd: 'stones', hit: 'stones', block: 0.85 },
 ];
 export const NMAT = MATS.length;
 

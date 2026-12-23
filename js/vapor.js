@@ -206,6 +206,7 @@ export function buildVapor(world) {
 
 const cache = {};
 const geo = (k, f) => cache[k] || (cache[k] = f());
+export const kit = { B, C, bar, ring, put, bake, geo };
 
 export class Vapor {
   constructor(game) {

@@ -67,6 +67,18 @@ export function makeMaterialTextures() {
     noise(g, S, S, 30); bevel(g, S, S, 3, 0.22);
     T.concrete = tex(c);
   }
+  // rough natural stone: irregular grey pieces with earthy mortar, tiling
+  {
+    const [c, g] = cv(S, S), N = 7, P = []; for (let i = 0; i < N; i++) P.push([rnd(0, S), rnd(0, S), rnd(-26, 22)]);
+    const im = g.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      let a = 1e9, b = 1e9, w = 0; for (let i = 0; i < N; i++) { let dx = Math.abs(x - P[i][0]), dy = Math.abs(y - P[i][1]); dx = Math.min(dx, S - dx); dy = Math.min(dy, S - dy) * 1.25; const d = Math.hypot(dx, dy); if (d < a) { b = a; a = d; w = P[i][2]; } else if (d < b) b = d; }
+      const e = b - a, k = 4 * (x + y * S), n = rnd(-16, 16);
+      if (e < 5) { im.data[k] = 150 + n; im.data[k + 1] = 126 + n; im.data[k + 2] = 104 + n; } else { const v = 214 + w + n + Math.min(0, (e - 14) * 3); im.data[k] = v; im.data[k + 1] = v; im.data[k + 2] = v + 3; }
+      im.data[k + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); T.rock = tex(c);
+  }
   // plaster (painted wall)
   {
     const [c, g] = cv(S, S);
@@ -183,6 +195,7 @@ export function makeGroundTexture(layout) {
   }
   if (layout.scene === 'posto') return paintPosto(g, layout, px, S);
   if (layout.scene === 'vapor') return paintVapor(g, layout, px, S);
+  if (layout.scene === 'sobrado') return paintSobrado(g, layout, px, S);
   // driveway to garage
   g.fillStyle = '#a9a49b';
   g.fillRect(px(layout.garage.x0), px(layout.garage.z1), px(layout.garage.x1) - px(layout.garage.x0), px(layout.street.z0) - px(layout.garage.z1));
@@ -247,6 +260,22 @@ function paintPosto(g, layout, px, S) {
 }
 
 // Mundo a Vapor: red paving in front of the station, parking lot by the wheel, zebra crossing
+// garden of the colonial house: lawn, a brick driveway, stepping stones to the door, pool deck and a football pitch
+function paintSobrado(g, layout, px, S) {
+  const M = layout.size, k = S / M, rect = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(px(x0), px(z0), px(x1) - px(x0), px(z1) - px(z0)); };
+  rect(-6.7, -11, -2.9, 3.4, '#8a6a58');
+  for (let z = -11, r = 0; z < 3.4; z += 0.26, r++) for (let x = -6.7; x < -2.95; x += 0.5) { g.fillStyle = `hsl(${rnd(10, 24)},${rnd(26, 40)}%,${rnd(48, 62)}%)`; const a = Math.max(-6.7, x + (r % 2) * 0.25 - 0.25); g.fillRect(px(a) + 1, px(z) + 1, Math.min(0.5, -2.9 - a) * k - 2, 0.26 * k - 2); }
+  for (let i = 0; i < 11; i++) { const z = 2.6 - i * 1.02, x = 1.5 + Math.sin(i * 0.9) * 0.25; g.fillStyle = `hsl(35,14%,${rnd(66, 76)}%)`; g.beginPath(); g.ellipse(px(x), px(z), 0.52 * k, 0.34 * k, rnd(-0.2, 0.2), 0, 7); g.fill(); }
+  rect(-7, -25, 7, -11, '#b98f6e'); for (let x = -7; x < 7; x += 0.5) for (let z = -25; z < -11; z += 0.5) { g.fillStyle = `hsl(${rnd(16, 24)},${rnd(34, 44)}%,${rnd(55, 64)}%)`; g.fillRect(px(x) + 1, px(z) + 1, 0.5 * k - 1.5, 0.5 * k - 1.5); }
+  for (const [a, b, c, d] of [[-2.5, -9.5, 0.5, -8.5], [2.5, -9.5, 7, -8.5], [-7.6, -10.2, -6.8, 2.4]]) { rect(a, b, c, d, '#5f4230'); for (let i = 0; i < 260; i++) { g.fillStyle = ['#6f4c36', '#4c3425', '#80593f'][i % 3]; g.fillRect(px(rnd(a, c)), px(rnd(b, d)), 3, 2); } }
+  rect(-20.95, -15.8, -9.4, -3.7, '#d9cfbb'); for (let x = -20.95; x < -9.5; x += 0.55) for (let z = -15.8; z < -4; z += 0.55) { g.fillStyle = `hsl(${rnd(34, 42)},${rnd(18, 30)}%,${rnd(74, 84)}%)`; g.fillRect(px(x) + 1, px(z) + 1, 0.55 * k - 2, 0.55 * k - 2); }
+  rect(-19, -22, -15, -15.8, '#cdbfa6');
+  for (let i = 0; i < 10; i++) rect(9 + i, -11, 10 + i, -1.8, i % 2 ? 'rgba(150,200,90,.35)' : 'rgba(50,110,40,.3)');
+  g.strokeStyle = 'rgba(250,250,245,.9)'; g.lineWidth = 3; g.strokeRect(px(9.3), px(-10.8), 9.4 * k, 8.8 * k); g.beginPath(); g.moveTo(px(14), px(-10.8)); g.lineTo(px(14), px(-2)); g.stroke(); g.beginPath(); g.arc(px(14), px(-6.4), 1.3 * k, 0, 7); g.stroke(); for (const x of [9.3, 17]) g.strokeRect(px(x), px(-8.3), 1.7 * k, 3.8 * k);
+  paintStreet(g, layout, px, S, M);
+  const t = tex(g.canvas); t.anisotropy = 8; return t;
+}
+
 function paintVapor(g, layout, px, S) {
   const M = layout.size, k = S / M;
   const rect = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(px(x0), px(z0), (x1 - x0) * k, (z1 - z0) * k); };

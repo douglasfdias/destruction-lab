@@ -8,6 +8,7 @@ import { Audio, Haptics } from './audio.js';
 import { makeMaterialTextures, makeCrackTexture, makeGroundTexture, makeParticleAtlas, makeDecalTextures, makeDuelGroundTexture } from './textures.js';
 import { makeWeapons, setSleeveColor, chickenModel, nukeModel, anvilModel } from './weapons.js';
 import { Vapor, buildVapor } from './vapor.js';
+import { Sobrado, buildSobrado } from './sobrado.js';
 import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, specialClear } from './arsenal.js';
 import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
@@ -46,7 +47,16 @@ const VAPOR = {
   spawn: new THREE.Vector3(-10, 0, 16.5),
   flatText: 'ESTAÇÃO NO CHÃO! Toque em reiniciar',
 };
-const LAB_SCENES = { posto: POSTO, vapor: VAPOR };
+// fourth one: the colonial house with its walled yard
+const SOBRADO = {
+  mode: 'lab', scene: 'sobrado', build: buildSobrado,
+  size: 64,
+  house: { x0: -7, x1: 7, z0: -23.5, z1: -11 },
+  street: { z0: 5, z1: 11 },
+  spawn: new THREE.Vector3(-3.6, 0, 4.2),
+  flatText: 'CASARÃO NO CHÃO! Toque em reiniciar',
+};
+const LAB_SCENES = { posto: POSTO, vapor: VAPOR, sobrado: SOBRADO };
 
 const QUALITY = {
   baixa: { name: 'Baixa', pr: 0.85, shadows: false, shadowSize: 1024, maxBodies: 110, maxFrozen: 2500, maxParticles: 700, maxChips: 250, debris: 30, fx: 0.5 },
@@ -308,17 +318,18 @@ class Game {
       this.terrain.setTexture(this.duelGround || (this.duelGround = makeDuelGroundTexture(64)));
     } else if (this.layout === POSTO) this.terrain.setTexture(this.postoGround || (this.postoGround = makeGroundTexture(POSTO)));
     else if (this.layout === VAPOR) this.terrain.setTexture(this.vaporGround || (this.vaporGround = makeGroundTexture(VAPOR)));
+    else if (this.layout === SOBRADO) this.terrain.setTexture(this.sobradoGround || (this.sobradoGround = makeGroundTexture(SOBRADO)));
     else this.terrain.setTexture(this.labGround);
     // the station faces the player, so its sun comes from the street side
-    this.sun.position.copy(this.layout === VAPOR ? new THREE.Vector3(20, 27, 25) : new THREE.Vector3(-18, 26, -22)).normalize().multiplyScalar(40);
-    this.sky.material.uniforms.sunDir.value.copy(this.layout === VAPOR ? new THREE.Vector3(0.6, 0.5, 0.62) : new THREE.Vector3(-0.5, 0.42, -0.75)).normalize();
+    this.sun.position.copy(this.layout === VAPOR || this.layout === SOBRADO ? new THREE.Vector3(20, 27, 25) : new THREE.Vector3(-18, 26, -22)).normalize().multiplyScalar(40);
+    this.sky.material.uniforms.sunDir.value.copy(this.layout === VAPOR || this.layout === SOBRADO ? new THREE.Vector3(0.6, 0.5, 0.62) : new THREE.Vector3(-0.5, 0.42, -0.75)).normalize();
     this.labDecor.visible = !duel;
-    this.cones.visible = this.layout !== POSTO && this.layout !== VAPOR; // the station's entrance stays open
+    this.cones.visible = this.layout !== POSTO && this.layout !== VAPOR && this.layout !== SOBRADO; // the station's entrance stays open
     // trees standing where a fort goes are hidden for that layout
     { const T = this.trees, zero = new THREE.Matrix4().makeScale(0, 0, 0);
       T.pos.forEach(([x, z], i) => {
         const hide = duel ? this.layout.forts.some(f => x > f.x0 - 2.5 && x < f.x1 + 2.5 && z > f.z0 - 2.5 && z < f.z1 + 2.5)
-          : this.layout === POSTO ? x > -17 && x < 18 && z > -14 && z < 5 : this.layout === VAPOR && (x > -26 && x < 28 && z > -24 && z < 5 || Math.hypot(x - VAPOR.spawn.x, z - VAPOR.spawn.z) < 7);
+          : this.layout === SOBRADO ? x > -23 && x < 23 && z < 5 && z > -19 : this.layout === POSTO ? x > -17 && x < 18 && z > -14 && z < 5 : this.layout === VAPOR && (x > -26 && x < 28 && z > -24 && z < 5 || Math.hypot(x - VAPOR.spawn.x, z - VAPOR.spawn.z) < 7);
         T.tI.setMatrixAt(i, hide ? zero : T.mats[i]); T.cI.setMatrixAt(i, hide ? zero : T.mats[i]);
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
@@ -339,6 +350,12 @@ class Game {
       this.addBarrel(8.8, -6.6); this.addBarrel(8.8, -7.5); this.addBarrel(-10.5, -15.5); this.addBarrel(4.5, -15.5);
       const lp = this.labPlayer;
       lp.pos.copy(VAPOR.spawn); lp.yaw = -0.28; lp.pitch = 0.17; lp.vel.set(0, 0, 0);
+    } else if (this.layout === SOBRADO) {
+      this.vapor = new Sobrado(this);
+      this.addCar(-4.75, -13.6, Math.PI / 2, 0xd8392b); this.addCar(5, 6.8, 0, 0x2f6fd1); this.addCar(-9, 9.2, Math.PI, 0xf6bd23);
+      this.addBarrel(-16.9, -20.6); this.addBarrel(-16.9, -19.8); this.addBarrel(-1.6, -24.3);
+      const lp = this.labPlayer;
+      lp.pos.copy(SOBRADO.spawn); lp.yaw = -0.16; lp.pitch = 0.1; lp.vel.set(0, 0, 0);
     } else if (this.layout === POSTO) {
       this.addCar(-6.2, -2, Math.PI / 2, 0x2f6fd1);
       this.addCar(12.5, 1, Math.PI / 2, 0xd8392b);
@@ -827,6 +844,7 @@ class Game {
 
   // ---------------- weapons support ----------------
   impactFX(point, normal, m, strength, cell, kind) {
+    if (this.vapor && this.vapor.splash && point.y < 0.1 && this.vapor.splash(point, 0.25 + Math.min(1, strength || 0) * 0.5)) return;
     const def = MATS[m] || MATS[MAT.CONCRETE];
     const n = normal || new THREE.Vector3(0, 1, 0);
     if (m === MAT.METAL) {
@@ -1678,6 +1696,7 @@ class Game {
     sens.addEventListener('input', () => this.savePref('sens', sens.value));
     $('m-lab').addEventListener('click', () => this.start('lab'));
     $('m-posto').addEventListener('click', () => this.start('lab', { scene: 'posto' }));
+    $('m-sobrado').addEventListener('click', () => this.start('lab', { scene: 'sobrado' }));
     $('m-vapor').addEventListener('click', () => this.start('lab', { scene: 'vapor' }));
     $('m-duel').addEventListener('click', () => { $('modes').style.display = 'none'; $('duelopts').style.display = 'flex'; $('duelopts').parentElement.classList.add('duelmode'); });
     $('duel-back').addEventListener('click', () => { $('modes').style.display = 'flex'; $('duelopts').style.display = 'none'; $('duelopts').parentElement.classList.remove('duelmode'); });
@@ -1745,7 +1764,7 @@ class Game {
       this.weapons = this.labWeapons; this.player = this.labPlayer; this.aimFrame = this.camera;
       setSleeveColor(0xff8a2a);
       this.resetLevel();
-      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : this.layout === VAPOR ? 'Laboratório · Mundo a Vapor' : 'Laboratório · Casa de 2 andares';
+      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : this.layout === VAPOR ? 'Laboratório · Mundo a Vapor' : this.layout === SOBRADO ? 'Laboratório · Casarão Colonial' : 'Laboratório · Casa de 2 andares';
       $('logo').style.display = ''; $('score').style.display = '';
       $('slow').style.display = ''; $('reset').style.display = '';
       $('view').style.display = 'none';
