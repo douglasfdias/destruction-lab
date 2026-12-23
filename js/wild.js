@@ -148,21 +148,21 @@ class Magnet extends Weapon {
 const FALL = [2.5, 3.2, 3.75, 4.3, 4.85, 5.5, 6.05, 6.55, 7.05, 7.65, 8.25]; // seconds until each rock lands: the big ones (0, 4, 8, 10) match the accents of the music
 class Meteors extends Weapon {
   constructor(game) {
-    super(game, { id: 'meteoro', name: 'Chuva de meteoros', level: 5, hint: 'Toque no alvo: a sirene toca e caem vários meteoros' });
-    const g = this.gun = new THREE.Group(), red = 0xd2231a, steel = { m: 0.7, r: 0.35 }; // an old hand-cranked alarm siren
-    g.add(cyl(0.062, 0.062, 0.1, red, 0, 0, 0, 'z', { r: 0.4 }, 24), cyl(0.066, 0.066, 0.014, 0xd9dde2, 0, 0, 0.052, 'z', steel, 24), cyl(0.05, 0.058, 0.016, red, 0, 0, 0.064, 'z', { r: 0.4 }, 24), cyl(0.014, 0.014, 0.012, 0x2a2a2e, 0, 0, 0.076, 'z'), cyl(0.066, 0.066, 0.012, 0xd9dde2, 0, 0, -0.05, 'z', steel, 24));
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, w = box(0.016, 0.006, 0.062, 0x1c1c20, Math.cos(a) * 0.0615, Math.sin(a) * 0.0615, 0); w.rotation.z = a + Math.PI / 2; g.add(w); }
-    const pts = [[0.05, 0], [0.056, 0.03], [0.072, 0.065], [0.1, 0.095], [0.106, 0.1]].map(p => new THREE.Vector2(p[0], p[1])), horn = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), M(red, { r: 0.4 })); horn.material.side = THREE.DoubleSide; horn.rotation.x = -Math.PI / 2; horn.position.z = -0.055; g.add(horn);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.106, 0.005, 8, 32), M(0xd9dde2, steel)); rim.position.z = -0.155; g.add(rim);
-    this.rotor = new THREE.Group(); for (let i = 0; i < 6; i++) { const f = box(0.012, 0.04, 0.012, 0xe9edf0, 0, 0.026, 0, steel), h = new THREE.Group(); h.rotation.z = i * 1.047; h.add(f); this.rotor.add(h); } this.rotor.position.z = -0.062; g.add(this.rotor);
-    g.add(cyl(0.008, 0.008, 0.1, 0x2a2a2e, 0, 0.1, 0, 'z', {}, 10), box(0.012, 0.045, 0.012, 0x2a2a2e, 0, 0.08, 0.04), box(0.012, 0.045, 0.012, 0x2a2a2e, 0, 0.08, -0.04), box(0.05, 0.03, 0.06, 0x2a2a2e, 0, -0.072, 0.01), cyl(0.017, 0.019, 0.1, 0x3a2a1c, 0, -0.13, 0.01, 'y', {}, 12));
-    g.add(cyl(0.03, 0.03, 0.03, 0xd9dde2, -0.072, 0, 0.01, 'x', steel, 18));
-    this.crank = new THREE.Group(); this.crank.position.set(-0.094, 0, 0.01); this.crank.add(cyl(0.012, 0.012, 0.02, 0x2a2a2e, 0, 0, 0, 'x'), box(0.014, 0.11, 0.02, 0xe3e7ea, 0, 0.05, 0, { r: 0.5 }), cyl(0.014, 0.014, 0.075, 0x9a5c2a, -0.04, 0.1, 0, 'x', {}, 12)); g.add(this.crank);
-    const rh = arm(1); rh.position.set(0, -0.14, 0.03); rh.rotation.x = 0.35; g.add(rh); this.lh = arm(-1); this.lh.scale.setScalar(0.72); this.lh.rotation.set(1.05, 0.5, 0); g.add(this.lh);
-    this.muzzle.position.z = -0.17; g.add(this.muzzle); g.rotation.set(0.04, 0.34, 0); this.model.add(g); this.base.set(0.23, -0.15, -0.56); this.spin = 0; this.ca = Math.PI;
+    super(game, { id: 'meteoro', name: 'Chuva de meteoros', level: 5, hint: 'Toque no alvo: o feitiço chama os meteoros' });
+    const g = this.gun = new THREE.Group(), wood = 0x4a2c18, pts = []; // a carved wizard's wand, from pommel to tip
+    for (const [r, z] of [[0, 0.075], [0.011, 0.073], [0.0145, 0.064], [0.011, 0.055], [0.0085, 0.05], [0.0125, 0.044], [0.0135, 0.02], [0.012, -0.01], [0.0135, -0.03], [0.009, -0.037], [0.0125, -0.043], [0.0125, -0.05], [0.0082, -0.056], [0.0078, -0.1], [0.0088, -0.106], [0.0072, -0.112], [0.0062, -0.18], [0.0068, -0.186], [0.0054, -0.192], [0.004, -0.27], [0.0032, -0.3], [0, -0.302]]) pts.push(new THREE.Vector2(r, -z));
+    const stick = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), M(wood, { r: 0.55 })), q = stick.geometry.attributes.position; // slightly crooked, with grain
+    for (let i = 0; i < q.count; i++) { const y = q.getY(i), k = Math.max(0, y); q.setXYZ(i, q.getX(i) + Math.sin(k * 24) * 0.0035 * Math.min(1, k * 12), y, q.getZ(i) + Math.sin(k * 17 + 1) * 0.003 * Math.min(1, k * 12)); }
+    stick.geometry.computeVertexNormals(); stick.rotation.x = -Math.PI / 2; g.add(stick);
+    for (let i = 0; i < 9; i++) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.0135, 0.0022, 6, 14), M(0x2e1a0e, { r: 0.7 })); v.position.z = 0.036 - i * 0.0085; v.rotation.set(0.25, 0.15, 0); g.add(v); }
+    this.tip = new THREE.Group(); this.tip.position.z = -0.303; const gc = document.createElement('canvas'); gc.width = gc.height = 64; const gx = gc.getContext('2d'), gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32); // soft light, no hard edge
+    for (const [p, c] of [[0, 'rgba(255,255,240,1)'], [0.14, 'rgba(255,226,140,.95)'], [0.35, 'rgba(255,140,40,.4)'], [0.7, 'rgba(255,80,20,.1)'], [1, 'rgba(255,60,10,0)']]) gr.addColorStop(p, c); gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); halo.scale.setScalar(0.085); this.tip.add(halo); g.add(this.tip);
+    const rh = arm(1); rh.position.set(0.004, -0.02, 0.03); rh.rotation.x = 0.3; rh.scale.setScalar(0.85); g.add(rh);
+    this.muzzle.position.z = -0.31; g.add(this.muzzle); this.model.add(g); this.base.set(0.19, -0.15, -0.36); this.cast = 9; this.glow = 1;
   }
   ammo() { return [this.ready ? 1 : 0, 1]; }
-  prep() { this.status = 'Preparando a manivela…'; this.play('raise', 0.9, () => { this.ready = true; this.status = this.hint; }, [[0.3, () => this.game.audio.play('lever', { vol: 0.35, rate: 1.2 })]]); }
+  prep() { this.status = 'Preparando o feitiço…'; this.play('raise', 0.9, () => { this.ready = true; this.status = this.hint; }, [[0.25, () => this.game.audio.play('sparkle', { vol: 0.14, rate: 1.2 })]]); }
   down() {
     super.down(); if (!this.ready || this.anim) return;
     const g = this.game, hit = g.aimRay(eye(g), this.aimDir(0.002), 120);
@@ -173,14 +173,16 @@ class Meteors extends Weapon {
       const a = R(0, 6.283), r = i ? Math.sqrt(Math.random()) * (duel ? 2.6 : i % 4 && i < 10 ? 7 : 3) : 0, q = at.clone().add(V3(Math.cos(a) * r, 0, Math.sin(a) * r));
       g.spawnProjectile('meteor', q.addScaledVector(dir, -34 * (duel ? [2.5, 3.2, 3.9, 4.85][i] : FALL[i])), dir.clone().multiplyScalar(34)).n = i;
     }
-    g.audio.siren(duel ? 6.5 : 0); g.toast('CHUVA DE METEOROS!'); g.haptic(0.4); this.crankT = duel ? 4 : 5.5;
+    g.audio.omen(duel ? 6.5 : 0); g.toast('CHUVA DE METEOROS!'); g.haptic(0.4); this.cast = 0;
+    g.audio.play('sparkle', { vol: 0.4, rate: 0.8 }); g.audio.play('whooshbig', { vol: 0.5, rate: 0.7 });
+    for (let k = 0; k < 5; k++) g.later(0.75 + k * 0.05, () => g.fx.tracer(this.muzzleWorld(), at.clone().add(V3(0, 55, 0)), 0.05, 0.12, 0xffa040)); // the spell shoots up to the sky
     this.play('cool', duel ? 4 : 6.5, () => this.prep());
   }
-  pose(dt) { // the crank speeds up, then the rotor runs down on its own
-    this.crankT = Math.max(0, (this.crankT || 0) - dt); this.spin += ((this.crankT > 0 ? 13 : 0) - this.spin) * Math.min(1, dt * (this.crankT > 0 ? 1.6 : 1.1));
-    this.ca -= this.spin * dt; if (!this.crankT && this.spin < 1.5) this.ca += Math.sin(Math.PI - this.ca) * Math.min(1, dt * 4); // comes to rest pointing down
-    this.crank.rotation.x = this.ca; this.rotor.rotation.z -= this.spin * dt * 2.5;
-    this.lh.position.set(-0.15, Math.cos(this.ca) * 0.1 - 0.012, 0.02 + Math.sin(this.ca) * 0.1);
+  pose(dt) { // a loop in the air, then the wand points at the sky and stays lit while the rocks fall
+    const t = this.cast += dt, loop = Math.min(1, t / 0.7), a = loop * 6.283, w = t < 0.7 ? Math.sin(loop * Math.PI) : 0, up = t < 0.6 ? 0 : t < 3.4 ? easeOut((t - 0.6) / 0.18) : 1 - easeOut((t - 3.4) / 0.6);
+    this.gun.rotation.set(0.42 + Math.sin(a) * 0.5 * w + up * 0.55, 0.3 + (1 - Math.cos(a)) * 0.3 * w - up * 0.05, 0); this.gun.position.set(-0.03 * up, 0.035 * up + Math.sin(a) * 0.03 * w, -0.03 * up);
+    const lit = t < 5 ? 2.2 : this.ready ? 1 : 0.35; this.glow += (lit - this.glow) * Math.min(1, dt * 7); this.tip.scale.setScalar(this.glow * (1 + 0.15 * Math.sin(performance.now() * 0.013)));
+    if (Math.random() < (t < 3.6 ? 0.9 : 0.12)) this.game.fx.spark(this.muzzleWorld(), V3(R(-0.6, 0.6), R(-0.2, 1.1), R(-0.6, 0.6)), { size: t < 3.6 ? 0.035 : 0.02, life: 0.5 });
   }
 }
 specialMeshes.meteor = () => {
@@ -190,8 +192,8 @@ specialMeshes.meteor = () => {
 };
 specialGravity.meteor = -0.001;
 EXT.meteor = {
-  update(g, p, dt) { if (!p.roar && p.pos.y < 42) { p.roar = true; g.audio.meteorFall(Math.max(0.3, (p.pos.y - 3) / 32), { pos: V3(p.pos.x, 4, p.pos.z) }); } p.trailAcc += dt; while (p.trailAcc > 0.035) { p.trailAcc -= 0.035; if (p.pos.y < 45) { g.fx.fireball(p.pos, { s0: 1.1, s1: 0.4, life: 0.35, vy: 0 }); if (Math.random() < 0.5) g.fx.smoke(p.pos, { dark: 0.25, s0: 0.5, s1: 1.8, life: 1.2, a: 0.4, vy: 0.3 }); } } if (p.age > 12) p.dead = true; return false; },
-  hit(g, p, what, point, normal) { p.dead = true; p.exploded = true; const duel = !!g.duel; g.explode(point.addScaledVector(normal, 0.25), duel ? 0.9 : 1.25, duel ? 2.9 : 4, { source: 'meteor' }); g.audio.meteorBoom(p.n % 4 === 0 || p.n === 10, { pos: p.pos }); return true; },
+  update(g, p, dt) { if (!p.roar && p.pos.y < 50) { p.roar = true; g.audio.meteorFall(p.n, { pos: V3(p.pos.x, 4, p.pos.z) }); } p.trailAcc += dt; while (p.trailAcc > 0.035) { p.trailAcc -= 0.035; if (p.pos.y < 45) { g.fx.fireball(p.pos, { s0: 1.1, s1: 0.4, life: 0.35, vy: 0 }); if (Math.random() < 0.5) g.fx.smoke(p.pos, { dark: 0.25, s0: 0.5, s1: 1.8, life: 1.2, a: 0.4, vy: 0.3 }); } } if (p.age > 12) p.dead = true; return false; },
+  hit(g, p, what, point, normal) { p.dead = true; p.exploded = true; const duel = !!g.duel; g.explode(point.addScaledVector(normal, 0.25), duel ? 0.9 : 1.25, duel ? 2.9 : 4, { source: 'meteor' }); g.audio.meteorBoom(p.n, { pos: p.pos }); return true; },
 };
 
 // ---------------- Tornado ----------------
@@ -330,7 +332,7 @@ EXT.duck = {
 for (const t of ['meteor', 'twister', 'duck']) SPECIAL.add(t);
 
 // ---------------- every frame ----------------
-export function wildReset(g) { g.frozen = new Set(); g.flung = []; for (const i of g.iceBoxes || []) g.scene.remove(i.m); g.iceBoxes = []; g.clockT = g.clockT || 0; }
+export function wildReset(g) { g.audio.omenStop(0.4); g.frozen = new Set(); g.flung = []; for (const i of g.iceBoxes || []) g.scene.remove(i.m); g.iceBoxes = []; g.clockT = g.clockT || 0; }
 export function wildTick(g, dt) {
   g.clockT += dt;
   for (let i = g.iceBoxes.length - 1; i >= 0; i--) { const o = g.iceBoxes[i]; o.m.position.copy(o.b.pos).add(V3(0, 1, 0)); if (o.b.iceT < g.clockT || o.b.ko) { for (let k = 0; k < 14; k++) g.fx.shard(o.m.position.clone().add(V3(R(-0.4, 0.4), R(-0.9, 0.9), R(-0.4, 0.4))), V3(R(-3, 3), R(1, 4), R(-3, 3))); g.audio.play('glassbreak', { pos: o.m.position, vol: 0.7 }); g.scene.remove(o.m); g.iceBoxes.splice(i, 1); } }
@@ -347,22 +349,20 @@ export function wildTick(g, dt) {
 }
 
 Object.assign(Audio.prototype, {
-  // a real alarm siren winding up, holding and running down (~10 s), with thunder rolling in; end > 0 fades it early
-  siren(end = 0) {
-    this.play('siren', { vol: 0.62, rate: 1, rateJitter: 0, reverb: 0.3, idx: this.sirenKind || 0, duration: end || undefined, keep: true });
-    this.play('thunder', { vol: 0.6, rate: 0.8, delay: 1.5, idx: 1, reverb: 0.4, lowpass: 2500, keep: true });
+  // the doom horns (~11.6 s, accents at 2.5, 5.4 and 8.2 s); end > 0 fades them early. A new call replaces the one playing
+  omen(end = 0) {
+    this.omenStop(0.3); const s = this._omen = this.play('omen', { vol: 0.95, rate: 1, rateJitter: 0, reverb: 0, keep: true, pos: null, speedOfSound: false });
     if (this.ctx) this._calmT = this.ctx.currentTime + (end || 9); // falling rubble keeps quiet meanwhile, so each hit is heard
+    if (s && end) setTimeout(() => { if (this._omen === s) this.omenStop(1.2); }, end * 1000);
   },
-  // a rock tearing past: a real jet flyby, sped up, swelling until it lands
-  meteorFall(dur, opts = {}) {
-    const s = this.play('flyby', { ref: 24, reverb: 0, vol: 0.6, rate: 1.7 + Math.random() * 0.5, speedOfSound: false, rateJitter: 0, ...opts }); if (!s) return; const t = this.ctx.currentTime, v = s.gain.gain.value;
-    s.gain.gain.setValueAtTime(0.001, t); s.gain.gain.exponentialRampToValueAtTime(v, t + dur * 0.95); s.gain.gain.linearRampToValueAtTime(0.0001, t + dur + 0.08); s.src.stop(t + dur + 0.1);
-  },
-  // impact: a short dry blast; every few rocks a huge one, with a real thunder crack rolling away
-  meteorBoom(big, opts = {}) {
-    const o = { ref: 26, keep: true, ...opts };
-    this.play('explosion', { ...o, vol: big ? 1 : 0.7, rate: big ? 0.7 : 0.95, reverb: big ? 0.6 : 0.2, duration: big ? undefined : 0.8 });
-    if (big) { this.play('thunder', { ...o, vol: 0.95, rate: 0.85, idx: 0, reverb: 0.3 }); this.play('cannon', { ...o, vol: 0.6, rate: 0.55, idx: 1, reverb: 0.4 }); this.thump(1.4, opts); } else this.play('bigimpact', { ...o, vol: 0.6, rate: 0.75, reverb: 0.2 });
+  omenStop(fade = 0.5) { const s = this._omen, t = this.ctx && this.ctx.currentTime; this._omen = null; if (!s) return; s.gain.gain.cancelScheduledValues(t); s.gain.gain.setTargetAtTime(0, t, fade / 3); try { s.src.stop(t + fade + 0.2); } catch (e) {} },
+  // a rock coming down: a deep roar swelling for 1.6 s, cut by its own impact
+  meteorFall(n, opts = {}) { (this._falls = this._falls || {})[n] = this.play('meteorfall', { ref: 26, reverb: 0, vol: n % 4 === 0 || n === 10 ? 0.5 : 0.22, rate: 1, speedOfSound: false, idx: n % 2, ...opts }); },
+  // impact: deep layered blast; the big rocks shake everything, and the music ducks so the hit lands
+  meteorBoom(n, opts = {}) {
+    const big = n % 4 === 0 || n === 10, f = this._falls && this._falls[n]; if (f) { const t = this.ctx.currentTime; f.gain.gain.setTargetAtTime(0, t, 0.03); try { f.src.stop(t + 0.2); } catch (e) {} this._falls[n] = null; }
+    this.play('meteorhit', { ref: 30, keep: true, reverb: 0, ...opts, vol: big ? 0.85 : 0.42, rate: big ? 1 : 0.92 + Math.random() * 0.16, idx: big ? 0 : 1 + n % 2, duration: big ? 2.6 : 1.1 });
+    if (this._omen) { const g = this._omen.gain.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(big ? 0.4 : 0.75, t, 0.02); g.setTargetAtTime(0.95, t + (big ? 0.35 : 0.12), big ? 0.25 : 0.12); }
   },
   // roaring wind with slow gusts, until stop()
   wind(opts = {}) {
