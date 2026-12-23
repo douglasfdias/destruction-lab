@@ -965,7 +965,7 @@ class Game {
       const speed = p.vel.length();
       const steps = Math.max(1, Math.ceil(speed * dt / 0.2));
       const h = dt / steps;
-      for (let s = 0; s < steps && !p.dead; s++) this.stepProjectile(p, h);
+      for (let s = 0; s < steps && !p.dead && !p.open; s++) this.stepProjectile(p, h); // p.open: a zone started mid-frame
       p.mesh.position.copy(p.pos);
       if (p.type === 'rocket' || p.type === 'nuke') p.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), p.vel.clone().normalize());
       if (p.type === 'nuke' && p.mesh.userData.light) p.mesh.userData.light.visible = (p.age * 5) % 1 < 0.5;

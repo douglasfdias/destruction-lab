@@ -168,7 +168,7 @@ class Meteors extends Weapon {
       g.spawnProjectile('meteor', q.addScaledVector(dir, -(36 + i * (duel ? 14 : 11) + R(0, 6))), dir.clone().multiplyScalar(34));
     }
     for (let k = 0; k < 6; k++) g.later(k * 0.16, () => g.fx.tracer(at, at.clone().add(V3(0, 25, 0)), 0.06, 0.1, 0xff5a20));
-    g.audio.whistle(1.2, { pos: at, vol: 0.5 }); g.toast('CHUVA DE METEOROS!'); g.haptic(0.4); this.kick.rx = 0.25;
+    g.audio.doom(duel ? 3.4 : 5.6); g.toast('CHUVA DE METEOROS!'); g.haptic(0.4); this.kick.rx = 0.25;
     this.play('cool', duel ? 2 : 4.5, () => this.prep());
   }
   pose(dt) { this.star.rotation.z += dt * (this.ready ? 1.5 : 6); if (Math.random() < 0.15) this.game.fx.spark(this.muzzleWorld(), V3(R(-0.5, 0.5), R(0, 1), R(-0.5, 0.5)), { size: 0.03, life: 0.4 }); }
@@ -180,8 +180,8 @@ specialMeshes.meteor = () => {
 };
 specialGravity.meteor = -0.001;
 EXT.meteor = {
-  update(g, p, dt) { p.trailAcc += dt; while (p.trailAcc > 0.035) { p.trailAcc -= 0.035; if (p.pos.y < 45) { g.fx.fireball(p.pos, { s0: 1.1, s1: 0.4, life: 0.35, vy: 0 }); if (Math.random() < 0.5) g.fx.smoke(p.pos, { dark: 0.25, s0: 0.5, s1: 1.8, life: 1.2, a: 0.4, vy: 0.3 }); } } if (p.age > 9) p.dead = true; return false; },
-  hit(g, p, what, point, normal) { p.dead = true; p.exploded = true; const duel = !!g.duel; g.explode(point.addScaledVector(normal, 0.25), duel ? 0.9 : 1.25, duel ? 2.9 : 4, { source: 'meteor' }); return true; },
+  update(g, p, dt) { if (!p.roar && p.pos.y < 42) { p.roar = true; g.audio.meteorFall(Math.max(0.3, (p.pos.y - 3) / 32), { pos: V3(p.pos.x, 4, p.pos.z) }); } p.trailAcc += dt; while (p.trailAcc > 0.035) { p.trailAcc -= 0.035; if (p.pos.y < 45) { g.fx.fireball(p.pos, { s0: 1.1, s1: 0.4, life: 0.35, vy: 0 }); if (Math.random() < 0.5) g.fx.smoke(p.pos, { dark: 0.25, s0: 0.5, s1: 1.8, life: 1.2, a: 0.4, vy: 0.3 }); } } if (p.age > 9) p.dead = true; return false; },
+  hit(g, p, what, point, normal) { p.dead = true; p.exploded = true; const duel = !!g.duel; g.explode(point.addScaledVector(normal, 0.25), duel ? 0.9 : 1.25, duel ? 2.9 : 4, { source: 'meteor' }); g.audio.meteorBoom({ pos: p.pos }); return true; },
 };
 
 // ---------------- Tornado ----------------
@@ -252,6 +252,7 @@ EXT.twister = {
     return true;
   },
   hit(g, p, what, point) {
+    if (p.open) return true; // a second hit used to start the wind twice, and one of them never stopped
     p.open = true; p.t = 0; p.tick = 0; p.dur = g.duel ? 5 : 10; p.seed = R(0, 6); p.yaw = Math.atan2(p.vel.z, p.vel.x); p.pos.copy(point); p.vel.set(0, 0, 0); p.mesh.rotation.set(0, 0, 0);
     p.thrust = g.audio.wind({ pos: p.pos }); g.toast('TORNADO!'); g.haptic(0.5); return true;
   },
@@ -336,12 +337,47 @@ export function wildTick(g, dt) {
 }
 
 Object.assign(Audio.prototype, {
+  // the sky opening: two blasts of a colossal horn (brass-like, distorted, audible on a phone speaker) over a rolling rumble
+  doom(dur = 5.6, opts = {}) {
+    const s = this._sfx({ vol: 0.8, ...opts }, 40); if (!s) return; const { c, t0 } = s, out = c.createGain(), ws = c.createWaveShaper(), cv = new Float32Array(512);
+    for (let i = 0; i < 512; i++) cv[i] = Math.tanh((i / 255.5 - 1) * 2.6) * 0.8; ws.curve = cv; ws.connect(out);
+    const blast = (at, len, root, vol) => {
+      const lp = c.createBiquadFilter(), g = c.createGain(); lp.type = 'lowpass'; lp.Q.value = 1.6;
+      lp.frequency.setValueAtTime(180, at); lp.frequency.exponentialRampToValueAtTime(1900, at + len * 0.35); lp.frequency.exponentialRampToValueAtTime(260, at + len);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.16); g.gain.setValueAtTime(vol, at + len * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      for (const [r, a] of [[1, 0.3], [1.007, 0.3], [1.5, 0.17], [2, 0.2], [2.12, 0.1]]) { // the last one is a sour semitone: menace
+        const o = c.createOscillator(), og = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(root * r * 0.94, at); o.frequency.exponentialRampToValueAtTime(root * r, at + 0.25); o.frequency.setValueAtTime(root * r, at + len * 0.6); o.frequency.exponentialRampToValueAtTime(root * r * 0.9, at + len);
+        og.gain.value = a; o.connect(og).connect(lp); o.start(at); o.stop(at + len + 0.05);
+      }
+      lp.connect(g).connect(ws);
+    };
+    blast(t0, dur * 0.45, 73.4, 0.75); blast(t0 + dur * 0.42, dur * 0.58, 61.7, 0.85);
+    const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this._brown; n.loop = true; b.type = 'lowpass'; b.frequency.setValueAtTime(220, t0); b.frequency.linearRampToValueAtTime(700, t0 + dur * 0.6); b.frequency.linearRampToValueAtTime(200, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.9, t0 + dur * 0.4); g.gain.linearRampToValueAtTime(0.0001, t0 + dur); n.connect(b).connect(g).connect(out); n.start(t0, Math.random() * 3); n.stop(t0 + dur + 0.05);
+    this._out(out, s.vol * 0.5, s.pan, 0.7);
+  },
+  // a burning rock tearing through the air: a roar that swells and drops in pitch until it lands
+  meteorFall(dur = 1.1, opts = {}) {
+    const s = this._sfx({ vol: 0.6, ...opts }, 22); if (!s) return; const { c, t0 } = s, out = c.createGain(), k = 0.85 + Math.random() * 0.3;
+    out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(1, t0 + dur * 0.92); out.gain.linearRampToValueAtTime(0, t0 + dur + 0.06);
+    for (const [f0, f1, q, a] of [[2400, 420, 1.6, 0.55], [800, 170, 1.2, 0.8]]) { const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this._white; n.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f0 * k, t0); b.frequency.exponentialRampToValueAtTime(f1 * k, t0 + dur); g.gain.value = a; n.connect(b).connect(g).connect(out); n.start(t0, Math.random()); n.stop(t0 + dur + 0.08); }
+    this._out(out, s.vol, s.pan, 0.15);
+  },
+  // extra weight on each impact: a cracking, falling growl on top of the usual explosion, with a late echo
+  meteorBoom(opts = {}) {
+    const s = this._sfx({ vol: 0.7, ...opts }, 24); if (!s) return; const { c, t0 } = s, out = c.createGain(), n = c.createBufferSource(), b = c.createBiquadFilter(), len = 1.9;
+    n.buffer = this._brown; n.loop = true; b.type = 'lowpass'; b.Q.value = 0.9; b.frequency.setValueAtTime(2200, t0); b.frequency.exponentialRampToValueAtTime(150, t0 + len);
+    out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(1, t0 + 0.02); out.gain.exponentialRampToValueAtTime(0.35, t0 + 0.35); out.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    n.connect(b).connect(out); n.start(t0, Math.random() * 3); n.stop(t0 + len + 0.05); this._out(out, s.vol, s.pan, 0.4);
+    this.play('explosion', { ...opts, vol: 0.5, rate: 0.5, delay: 0.55, lowpass: 900, reverb: 0.8, ref: 30 });
+  },
   // roaring wind with slow gusts, until stop()
   wind(opts = {}) {
     const s = this._sfx({ vol: 0.75, ...opts }, 18); if (!s) return { stop() {} }; const { c, t0 } = s, out = c.createGain(), all = [];
     out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(1, t0 + 0.8);
     for (const [f, q, a, lf] of [[260, 1.2, 0.9, 0.31], [620, 2.5, 0.5, 0.53], [1500, 5, 0.16, 0.87]]) {
       const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); n.buffer = this._white; n.loop = true; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = a; l.frequency.value = lf; lg.gain.value = f * 0.45; l.connect(lg).connect(b.frequency); n.connect(b).connect(g).connect(out); n.start(t0, Math.random()); l.start(t0); all.push(n, l);
+      n.stop(t0 + 45); l.stop(t0 + 45); // never outlives the storm, whatever happens
     }
     this._out(out, s.vol, s.pan, 0.2);
     return { stop: () => { const t = c.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, 0.25); all.forEach(x => { try { x.stop(t + 1.2); } catch (e) {} }); } };
