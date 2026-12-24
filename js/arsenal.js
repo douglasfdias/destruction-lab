@@ -550,19 +550,10 @@ Object.assign(Audio.prototype, {
     for (const [f, a, d] of [[523, 0.3, 2.2], [1046, 0.2, 1.6], [1254, 0.12, 1.3], [1568, 0.12, 1.1], [2093, 0.08, 0.8]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(a, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(g).connect(out); o.start(t0); o.stop(t0 + d + 0.05); }
     this._out(out, s.vol, s.pan, 0.6);
   },
-  // a small choir singing "a-le-lu-ia" (the four opening notes of Handel's chorus, 1741): saw voices through vowel formants
+  // a recorded choir with organ and brass; the blast comes 2.35 s in
   hallelujah(opts = {}) {
-    const s = this._sfx({ vol: 1, ...opts }, 26); if (!s) return; const { c, t0 } = s, out = c.createGain();
-    const V = { a: [[800, 1, 5], [1150, 0.6, 7], [2900, 0.25, 9]], e: [[480, 1, 5], [1800, 0.55, 8], [2500, 0.3, 9]], u: [[330, 1, 5], [780, 0.5, 7], [2300, 0.08, 9]] };
-    const S = [['a', 0, 0.68, [587.3, 440, 370, 146.8]], ['e', 0.7, 0.2, [440, 370, 293.7, 146.8]], ['u', 0.92, 0.42, [493.9, 392, 293.7, 196]], ['a', 1.36, 0.95, [440, 370, 293.7, 146.8]]];
-    for (const [v, dt, dur, notes] of S) {
-      const t = t0 + dt, env = c.createGain(), src = c.createGain(); src.gain.value = 0.16;
-      env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(1, t + 0.06); env.gain.setValueAtTime(1, t + dur * 0.8); env.gain.linearRampToValueAtTime(0.0001, t + dur + 0.08);
-      for (const [f, a, q] of V[v]) { const b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = a * 2.4; src.connect(b).connect(g).connect(env); }
-      for (const f of notes) for (const det of [-9, 0, 8]) { const o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det + R(-3, 3); l.frequency.value = R(4.8, 5.8); lg.gain.value = 14; l.connect(lg).connect(o.detune); o.connect(src); o.start(t); l.start(t); o.stop(t + dur + 0.12); l.stop(t + dur + 0.12); }
-      env.connect(out);
-    }
-    this._out(out, s.vol, s.pan, 0.9);
+    this.play('hallelujah', { vol: 1, rate: 1, rateJitter: 0, reverb: 0, ref: 26, keep: true, speedOfSound: false, ...opts });
+    if (this.ctx) this._calmT = this.ctx.currentTime + 2.3; // rubble keeps quiet while they sing
   },
 });
 
