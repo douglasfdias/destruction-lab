@@ -25,7 +25,7 @@ export class WaterLook {
     this.n = n; this.data = new Uint8Array(n * n * 4); const t = this.map = new THREE.DataTexture(this.data, n, n); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
     const [x0, x1, z0, z1] = box, U = this.U = {
       uT: { value: 0 }, uLevel: { value: 0 }, uMap: { value: t }, uCaus: { value: causticTexture() }, uBox: { value: new THREE.Vector4(x0, z0, x1 - x0, z1 - z0) }, uN: { value: n },
-      sunDir: sky.sunDir, gloom: sky.gloom, ember: sky.ember, uFade: { value: 1 },
+      sunDir: sky.sunDir, gloom: sky.gloom, ember: sky.ember, green: sky.green, uFade: { value: 1 },
     };
     const SAMPLE = `uniform sampler2D uMap; uniform vec4 uBox; uniform float uN, uT;
       vec4 wave(vec2 p){ vec2 f = clamp((p - uBox.xy) / uBox.zw, 0.0, 1.0); return texture2D(uMap, (f * (uN - 1.0) + 0.5) / uN); }
@@ -35,11 +35,11 @@ export class WaterLook {
     this.surface = new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `precision highp float; uniform vec3 sunDir; uniform float gloom, ember; varying vec3 vW; uniform sampler2D uCaus; ${SAMPLE} ${SKY}
+      fragmentShader: `precision highp float; uniform vec3 sunDir; uniform float gloom, ember, green; varying vec3 vW; uniform sampler2D uCaus; ${SAMPLE} ${SKY}
         void main(){
           vec3 V = normalize(cameraPosition - vW); vec2 s = slope(vW.xz); vec3 N = normalize(vec3(s.x, 1.0, s.y)); if (V.y < 0.0) N = -N;
           float c = clamp(dot(N, V), 0.0, 1.0), fr = 0.03 + 0.97 * pow(1.0 - c, 5.0); vec3 r = reflect(-V, N); r.y = abs(r.y);
-          vec3 sky = skyCol(r, sunDir, gloom, ember); float sp = max(dot(r, sunDir), 0.0);
+          vec3 sky = skyCol(r, sunDir, gloom, ember) * mix(vec3(1.0), vec3(0.74, 0.99, 0.79), green); float sp = max(dot(r, sunDir), 0.0);
           vec3 glint = mix(vec3(1.0,0.96,0.85), vec3(1.0,0.4,0.15), gloom) * (pow(sp, 700.0) * 2.2 + pow(sp, 60.0) * 0.22);
           vec3 body = mix(vec3(0.10,0.60,0.74), vec3(0.02,0.07,0.11), gloom * 0.85); float crest = clamp(length(s) * 0.55, 0.0, 0.35); body += crest * vec3(0.25,0.35,0.32) * (1.0 - gloom * 0.8);
           vec3 col = mix(body, sky, fr); float a = mix(0.20 + crest * 0.5, 1.0, fr);

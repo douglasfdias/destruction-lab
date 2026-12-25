@@ -333,9 +333,10 @@ EXT.duck = {
 for (const t of ['meteor', 'twister', 'duck']) SPECIAL.add(t);
 
 // ---------------- every frame ----------------
-export function wildReset(g) { g.gloomT = g.gloom = g.ember = 0; g.setGloom(0); g.audio.omenStop(0.4); g.frozen = new Set(); g.flung = []; for (const i of g.iceBoxes || []) g.scene.remove(i.m); g.iceBoxes = []; g.clockT = g.clockT || 0; }
+export function wildReset(g) { g.gloomT = g.gloom = g.ember = g.green = 0; g.greenOn = false; g.setGloom(0); g.audio.omenStop(0.4); g.frozen = new Set(); g.flung = []; for (const i of g.iceBoxes || []) g.scene.remove(i.m); g.iceBoxes = []; g.clockT = g.clockT || 0; }
 export function wildTick(g, dt) {
   g.clockT += dt;
+  const gr = g.green || 0; if (g.greenOn || gr > 0) { g.green = g.greenOn ? Math.min(1, gr + dt / 0.9) : Math.max(0, gr - dt / 1.2); g.greenOn = false; const k = g.gloom; g.setGloom(k * k * (3 - 2 * k), g.ember); }
   if (g.gloomT > 0 || g.gloom > 0) { // daylight fades when the spell reaches the sky and comes back after the last rock
     g.gloomT -= dt; const full = g.duel ? 5.4 : 8.8, on = g.gloomT > 0 && g.gloomT < full; g.ember *= Math.exp(-dt * 3);
     g.gloom = on ? Math.min(g.duel ? 0.75 : 1, g.gloom + dt / 1.3) : g.gloomT > 0 ? g.gloom : Math.max(0, g.gloom - dt / 2.5); const k = g.gloom; g.setGloom(k * k * (3 - 2 * k), g.ember);

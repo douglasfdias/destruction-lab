@@ -238,7 +238,7 @@ EXT.ufo = {
     u.rotation.set(Math.sin(t * 2.3) * 0.06 + p.from.z * 0.006 * a + p.exit.z * 0.003 * Math.min(1, z * 4), 0, Math.cos(t * 1.9) * 0.06 - p.from.x * 0.006 * a - p.exit.x * 0.003 * Math.min(1, z * 4)); U.u.userData.ring.rotation.y += dt * 2.4;
     u.userData.lights.forEach((m, i) => m.color.copy(u.userData.cols[i]).multiplyScalar((Math.floor(t * 9) + i) % 3 === 0 ? 1.6 : 0.35));
     const on = t > ON && t < OFF, k = on ? Math.min(1, (t - ON) * 5) : 0; U.beam.visible = on; u.userData.core.material.color.setRGB(0.54, 1, 0.78).multiplyScalar(on ? 1.6 : 0.4);
-    glance(g, t < 8.4 ? 1 : 0);
+    glance(g, t < 8.4 ? 1 : 0); if (t < 8) g.greenOn = true;
     if (on) {
       const gy = g.terrain.heightAt(at.x, at.z), L = p.pos.y - 0.5 - gy; U.beam.position.y = -0.5; U.beam.scale.set(rad, L, rad); U.beam.material.uniforms.t.value = t; U.beam.material.uniforms.k.value = k * (0.88 + 0.12 * Math.sin(t * 30));
       if (was <= ON) { g.shake(0.4); g.haptic(0.6); g.fx.flashSprite(V3(at.x, p.top + 1, at.z), 9, [0.5, 1, 0.75], 0.25); } g.shake(dt * 0.5);

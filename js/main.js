@@ -130,6 +130,8 @@ class Game {
     this.scene.environmentIntensity = L(1, 0.32); this.vmScene.environmentIntensity = L(1, 0.35); this.scene.fog.color.lerpColors(C.fog[0], C.fog[1], k);
     for (const [o, i] of this.vmDay) o.intensity = i * L(1, 0.42);
     const u = this.sky.material.uniforms; u.gloom.value = k; u.ember.value = ember;
+    const q = u.green.value = this.green || 0; // the flying saucer's light: everything a little green
+    if (q > 0) { const T = this._gt || (this._gt = new THREE.Color()); T.setRGB(1 - 0.34 * q, 1 + 0.04 * q, 1 - 0.26 * q); this.sun.color.multiply(T); this.hemi.color.multiply(T); this.scene.fog.color.multiply(T); this.scene.environmentIntensity *= 1 - 0.3 * q; this.vmScene.environmentIntensity *= 1 - 0.2 * q; this.sun.intensity *= 1 - 0.12 * q; }
   }
 
   onResize() {
@@ -150,9 +152,9 @@ class Game {
     // sky dome
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: new THREE.Vector3(-0.5, 0.42, -0.75).normalize() }, gloom: { value: 0 }, ember: { value: 0 } },
+      uniforms: { sunDir: { value: new THREE.Vector3(-0.5, 0.42, -0.75).normalize() }, gloom: { value: 0 }, ember: { value: 0 }, green: { value: 0 } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 sunDir; uniform float gloom, ember; varying vec3 vP;
+      fragmentShader: `uniform vec3 sunDir; uniform float gloom, ember, green; varying vec3 vP;
         void main(){
           float h = max(vP.y, 0.0);
           vec3 top = vec3(0.24,0.45,0.82), mid = vec3(0.55,0.72,0.92), hor = vec3(0.92,0.86,0.78);
@@ -163,7 +165,7 @@ class Game {
           // stormy dusk while the meteors fall: nearly black above, embers along the horizon, a dim red sun
           vec3 d = mix(vec3(0.34,0.11,0.045) * (1.0 + ember), vec3(0.085,0.05,0.075), smoothstep(0.0, 0.3, h)); d = mix(d, vec3(0.022,0.024,0.05), smoothstep(0.22, 0.8, h));
           d += vec3(1.0,0.3,0.1) * (pow(s, 300.0) * 0.8 + pow(s, 14.0) * 0.14);
-          c = mix(c, d, gloom);
+          c = mix(c, d, gloom); c *= mix(vec3(1.0), vec3(0.74, 0.99, 0.79), green);
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
