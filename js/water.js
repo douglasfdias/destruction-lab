@@ -83,13 +83,13 @@ export class WaterLook {
 
 // round, glossy water drops that fly, fall and make rings where they land
 export class Spray {
-  constructor(max = 900) {
+  constructor(max = 1400) {
     this.max = max; this.p = []; const g = this.geo = new THREE.BufferGeometry(); this.pos = new Float32Array(max * 3); this.at = new Float32Array(max * 2);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aS', new THREE.BufferAttribute(this.at, 2).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { uScale: { value: 300 }, gloom: { value: 0 } },
       vertexShader: 'attribute vec2 aS; varying float vA; varying float vM; uniform float uScale; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; vA = aS.y; vM = step(0.2, aS.x); gl_PointSize = clamp(aS.x * uScale / max(0.2, -m.z), 1.5, 260.0); }',
-      fragmentShader: 'varying float vA; varying float vM; uniform float gloom; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; float hi = smoothstep(0.5, 0.0, length(q - vec2(-0.3, -0.35))); vec3 drop = mix(vec3(0.80,0.94,0.98), vec3(1.0), hi); vec3 mist = vec3(0.93,0.98,1.0); float a = mix((0.72 + 0.28 * hi) * smoothstep(1.0, 0.55, r), pow(1.0 - r, 1.3) * 0.36, vM); gl_FragColor = vec4(mix(drop, mist, vM) * (1.0 - 0.75 * gloom), a * vA); }',
+      fragmentShader: 'varying float vA; varying float vM; uniform float gloom; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; float hi = smoothstep(0.5, 0.0, length(q - vec2(-0.3, -0.35))); vec3 drop = mix(vec3(0.80,0.94,0.98), vec3(1.0), hi); vec3 mist = vec3(0.93,0.98,1.0); float a = mix((0.72 + 0.28 * hi) * smoothstep(1.0, 0.55, r), pow(1.0 - r, 1.3) * 0.42, vM); gl_FragColor = vec4(mix(drop, mist, vM) * (1.0 - 0.75 * gloom), a * vA); }',
     });
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 3;
   }

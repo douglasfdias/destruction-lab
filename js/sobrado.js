@@ -234,9 +234,9 @@ export class Sobrado extends Vapor {
     const y = this.waterAt(p.x, p.z), q = V3(p.x, y + 0.1, p.z), S = this.spray, big = s > 1.5;
     this.press(p.x, p.z, big ? 0.7 + s * 0.22 : 0.2 + s * 0.28, big ? -2.6 - s * 1.2 : 1.8 + s * 2.6); this.foam(p.x, p.z, big ? 0.7 + s * 0.55 : 0.22 + s * 0.4, big ? 1.3 : 0.7 + s * 0.5);
     const ring = big ? 90 : Math.round(8 + s * 26), up = big ? 4.5 + s * 1.6 : 1.8 + s * 2.6;
-    for (let i = 0; i < ring; i++) { const a = i / ring * 6.283 + R(-0.1, 0.1), o = R(0.5, 1.15) * (big ? 2.6 + s * 0.5 : 0.7 + s * 1.3); S.add(p.x + Math.cos(a) * 0.15, y + 0.05, p.z + Math.sin(a) * 0.15, Math.cos(a) * o, R(0.55, 1) * up, Math.sin(a) * o, R(0.04, 0.075 + s * 0.02), R(1, 2)); } // crown
+    for (let i = 0; i < ring; i++) { const a = i / ring * 6.283 + R(-0.1, 0.1), o = R(0.5, 1.15) * (big ? 2.6 + s * 0.5 : 0.7 + s * 1.3); S.add(p.x + Math.cos(a) * 0.15, y + 0.05, p.z + Math.sin(a) * 0.15, Math.cos(a) * o, R(0.55, 1) * up, Math.sin(a) * o, R(0.03, 0.05 + s * 0.015), R(1, 2)); } // crown
     if (big) { // a column of water shoots up and rains back
-      for (let i = 0; i < 420; i++) { const a = R(0, 6.283), r = Math.sqrt(Math.random()) * 0.8; S.add(p.x + Math.cos(a) * r, y + R(0, 0.4), p.z + Math.sin(a) * r, Math.cos(a) * R(0, 1.7), R(3, 8 + s * 2.2), Math.sin(a) * R(0, 1.7), R(0.05, 0.15), R(1.4, 2.6)); }
+      for (let i = 0; i < 620; i++) { const a = R(0, 6.283), r = Math.sqrt(Math.random()) * 0.8; S.add(p.x + Math.cos(a) * r, y + R(0, 0.4), p.z + Math.sin(a) * r, Math.cos(a) * R(0, 1.7), R(3, 8 + s * 2.2), Math.sin(a) * R(0, 1.7), 0.025 + 0.075 * Math.random() ** 3, R(1.4, 2.6)); }
       for (let i = 0; i < 60; i++) { const a = R(0, 6.283), r = Math.random() * 0.7; S.add(p.x + Math.cos(a) * r, y + R(0, 0.6), p.z + Math.sin(a) * r, Math.cos(a) * R(0.2, 2), R(1.5, 7 + s * 2.2), Math.sin(a) * R(0.2, 2), R(0.7, 1.5), R(0.9, 1.9), 0.8); }
     } else for (let i = 0; i < 5 + s * 8; i++) S.add(p.x, y + 0.1, p.z, R(-0.5, 0.5), R(1, 2.4 + s * 2.6), R(-0.5, 0.5), R(0.22, 0.32 + s * 0.3), R(0.35, 0.8), 1.2);
     if ((this.spT || 0) <= 0 || s > 1.5) { this.spT = 0.09; this.g.audio.play('splash', { pos: q, vol: Math.min(1, 0.3 + s * 0.35), idx: s > 0.9 ? 2 : s > 0.4 ? 1 : 0, rate: s > 1.5 ? 0.7 : R(0.9, 1.15), ref: 12 }); }
