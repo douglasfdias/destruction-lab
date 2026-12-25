@@ -39,6 +39,9 @@ export function worldToCell(x, y, z) {
   return idx(i, j, k);
 }
 
+// a wave going through the building: blocks jump away from its centre as the front (w) passes
+export const RIPPLE = { pos: { value: new THREE.Vector4() }, amp: { value: 0 } };
+
 // voxel material with crack overlay driven by per-instance damage attribute
 export function makeVoxelMaterial(mat, texs, crackTex, dynamic = false) {
   const def = MATS[mat];
@@ -55,10 +58,14 @@ export function makeVoxelMaterial(mat, texs, crackTex, dynamic = false) {
   });
   if (!dynamic && !isGlass) {
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.crackMap = { value: crackTex };
+      sh.uniforms.crackMap = { value: crackTex }; sh.uniforms.uRip = RIPPLE.pos; sh.uniforms.uRipA = RIPPLE.amp;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aDamage;\nvarying float vDamage;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDamage = aDamage;');
+        .replace('#include <common>', '#include <common>\nattribute float aDamage;\nvarying float vDamage;\nuniform vec4 uRip; uniform float uRipA;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+vDamage = aDamage;
+#ifdef USE_INSTANCING
+if (uRipA > 0.001) { vec3 rd = instanceMatrix[3].xyz - uRip.xyz; float rl = max(length(rd), 0.3), rx = (rl - uRip.w) / 1.1; transformed += rd / rl * uRipA * exp(-rx * rx); }
+#endif`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D crackMap;\nvarying float vDamage;')
         .replace('#include <map_fragment>', `#include <map_fragment>

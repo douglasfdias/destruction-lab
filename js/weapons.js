@@ -1303,7 +1303,8 @@ class MiniNuke extends Weapon {
   }
 }
 
-export function setSleeveColor(hex) { M(SLEEVE).color.setHex(hex); }
+export const sleeveMats = [];
+export function setSleeveColor(hex) { M(SLEEVE).color.setHex(hex); for (const m of sleeveMats) m.color.setHex(hex); }
 
 // arsenal.js adds its weapons to this list
 export const WEAPONS = [Rock, Slingshot, Pistol, SMG, Shotgun, Rifle50, Grenade, Cannon, RocketLauncher,

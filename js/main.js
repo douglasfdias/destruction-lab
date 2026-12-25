@@ -12,6 +12,7 @@ import { Sobrado, buildSobrado } from './sobrado.js';
 import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, specialClear } from './arsenal.js';
 import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import './sky.js';
+import { punchUpdate, punchRender, punchClear, punchWarm } from './punch.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -308,7 +309,7 @@ class Game {
     for (const p of this.projectiles) { this.scene.remove(p.mesh); if (p.thrust) p.thrust.stop(); specialClear(this, p); }
     this.projectiles.length = 0;
     if (this.vapor) { this.vapor.dispose(); this.vapor = null; }
-    wildReset(this);
+    wildReset(this); punchClear();
     if (this.city) this.city.visible = this.layout !== VAPOR; // the steam museum stands in the woods
     // Laboratório: blocks over a deep hole have nothing under them
     this.world.undermined = this.duel ? null : c => { const p = cellCenter(c, this._um || (this._um = new THREE.Vector3())); return this.terrain.heightAt(p.x, p.z) < -1.15; };
@@ -1798,7 +1799,7 @@ class Game {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), 1); im.setColorAt(0, new THREE.Color()); g.add(im);
     g.position.set(0, -900, 0); this.scene.add(g);
     try { this.renderer.compile(this.scene, this.camera); this.renderer.compile(this.vmScene, this.vmCam); } catch (e) { console.warn(e); }
-    this.scene.remove(g);
+    this.scene.remove(g); punchWarm(this);
   }
 
   toMenu() {
@@ -1916,7 +1917,7 @@ class Game {
       this.updateProjectiles(dt);
       for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
       const P0 = performance.now();
-      wildTick(this, dt);
+      wildTick(this, dt); punchUpdate(this, dt);
       for (let i = this.waves.length - 1; i >= 0; i--) { const w = this.waves[i], e = Math.min(w.todo.length, w.i + w.size); while (w.i < e) w.fn(w.todo[w.i++]); if (w.i >= w.todo.length) this.waves.splice(i, 1); }
       if (this.vapor) this.vapor.update(dt);
       this.world.updateCrumble(dt);
@@ -1969,6 +1970,7 @@ class Game {
     const r = this.renderer;
     r.clear();
     r.render(this.scene, this.camera);
+    punchRender(this);
     if (this.started && !this.duel && !(this.zoomed && this.weapons[this.wi].id === 'rifle50' && !this.weapons[this.wi].anim)) {
       r.clearDepth();
       r.render(this.vmScene, this.vmCam);
