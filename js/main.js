@@ -1431,12 +1431,13 @@ class Game {
     // --- bodies & props
     const hits = physics.blast(pos, 16 * P, R0 * 1.7, opts.exclude || null);
     for (const h of hits) this.damageProp(h.b, 260 * P * h.f, { chain: true });
+    const under = !!(this.vapor && this.vapor.underwater && this.vapor.underwater(pos)); // a blast in the pool throws water, not fire
     if (this.vapor) this.vapor.onExplode(pos, R0);
     if (this.duel) { this.duel.explosionHit(pos, P, R0); this.duel.onImpact(pos); }
     // --- terrain
     const gh = this.terrain.heightAt(pos.x, pos.z);
     const above = pos.y - gh;
-    if (above < R0 * 0.55) {
+    if (above < R0 * 0.55 && !(under && R0 <= 4.5)) {
       const depth = P * (this.duel ? 0.7 : 1.05) * (1 - above / (R0 * 0.55));
       if (!opts.noCrater) this.crater(pos.x, pos.z, R0 * 0.46, depth);
       else this.terrain.scorch(pos.x, pos.z, R0 * 0.5);
@@ -1452,11 +1453,11 @@ class Game {
     }
     // --- visuals
     const dist = this.camera.position.distanceTo(pos);
-    fx.flashSprite(pos, 7 * P * R0 / 3, [1, 0.92, 0.75], 0.12);
+    if (under) fx.flashSprite(pos, 4 * P * R0 / 3, [0.6, 0.95, 1], 0.1); else fx.flashSprite(pos, 7 * P * R0 / 3, [1, 0.92, 0.75], 0.12);
     fx.light(pos, 80 * P, 0.35 + P * 0.15);
-    fx.shockwave(pos, R0 * 2.4, 0.35 + P * 0.15);
-    const fq = this.q.fx || 0.75;
-    const nFire = Math.round((12 * P + 4) * (0.5 + fq * 0.5));
+    if (!under) fx.shockwave(pos, R0 * 2.4, 0.35 + P * 0.15);
+    const fq = under ? 0 : this.q.fx || 0.75;
+    const nFire = under ? 0 : Math.round((12 * P + 4) * (0.5 + fq * 0.5));
     for (let i = 0; i < nFire; i++) {
       const v = new THREE.Vector3(R(-1, 1), R(-0.2, 1), R(-1, 1)).normalize().multiplyScalar(R(2, 9) * P);
       fx.fireball(pos.clone().add(v.clone().multiplyScalar(0.08)), { vx: v.x, vy: v.y + 1, vz: v.z, s0: 1.2 * P, s1: R(2.6, 4.2) * P * (R0 / 4), life: R(0.5, 1.0) * (0.7 + P * 0.3), drag: 3.2 });
@@ -1480,8 +1481,8 @@ class Game {
     // --- sound
     const sdelay = 0;
     if (opts.source !== 'meteor') { // meteors bring their own impact sounds
-      this.audio.play('explosion', { pos, vol: 1, rate: 1.05 - P * 0.15, reverb: 0.8, ref: 14 });
-      if (P >= 1.2) this.audio.play('cannon', { pos, vol: 0.9, rate: 0.55, idx: 1, reverb: 0.6, ref: 14 });
+      this.audio.play('explosion', { pos, vol: 1, rate: 1.05 - P * 0.15, reverb: under ? 0.3 : 0.8, ref: 14, lowpass: under ? 700 : undefined });
+      if (P >= 1.2 && !under) this.audio.play('cannon', { pos, vol: 0.9, rate: 0.55, idx: 1, reverb: 0.6, ref: 14 });
       this.audio.thump(P * 1.1, { pos });
     }
     if (destroyedN > 6) this.later(R(0.25, 0.5), () => this.audio.play('rubble', { pos, vol: Math.min(0.8, 0.3 + destroyedN / 70), rate: R(0.9, 1.05), lowpass: 2200 }));
