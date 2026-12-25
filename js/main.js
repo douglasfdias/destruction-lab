@@ -13,6 +13,7 @@ import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, spec
 import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import './sky.js';
 import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
+import './minigun.js';
 import { punchUpdate, punchRender, punchClear, punchWarm } from './punch.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
@@ -68,7 +69,7 @@ const QUALITY = {
 };
 
 // weapon icons: 3D renders of each weapon in one sheet (icons.webp, 5 columns by 6 rows, in the order of the categories)
-const weaponIcon = (id, s = 24) => { const n = Math.max(0, WORDER_UI.indexOf(id)); return `<span class="wimg" style="width:${s}px;height:${s}px;background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 20}%" aria-hidden="true"></span>`; };
+const weaponIcon = (id, s = 24) => { const n = Math.max(0, WORDER_UI.indexOf(id)); return `<span class="wimg" style="width:${s}px;height:${s}px;background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 100 / 6}%" aria-hidden="true"></span>`; };
 
 class Game {
   constructor() {
@@ -901,9 +902,9 @@ class Game {
       if (!best) return null;
       if (best === 'boss') {
         const p = origin.clone().addScaledVector(dir, bt);
-        const dmg = (opts.kind === 'pellet' ? 3 : opts.kind === 'smg' ? 2.5 : opts.kind === 'ar' ? 3.5 : 6) * (boh.head ? 1.6 : 1);
+        const dmg = (opts.kind === 'pellet' ? 3 : opts.kind === 'mini' ? (Math.random() < 0.15 ? 3 : 0) : /* 50 rounds a second: a few numbers on screen, not fifty */ opts.kind === 'smg' ? 2.5 : opts.kind === 'ar' ? 3.5 : 6) * (boh.head ? 1.6 : 1);
         this.duel.damage(boh.b, dmg, 'tiro', p);
-        boh.b.vel.addScaledVector(dir, opts.kind === 'pellet' || opts.kind === 'smg' || opts.kind === 'ar' ? 0.5 : 1.2);
+        boh.b.vel.addScaledVector(dir, opts.kind === 'mini' ? 0.2 : opts.kind === 'pellet' || opts.kind === 'smg' || opts.kind === 'ar' ? 0.5 : 1.2);
         this.fx.chipsBurst(p, 4, 0xffe14a, 3, 0.04, dir.clone().negate());
         return { point: p };
       }

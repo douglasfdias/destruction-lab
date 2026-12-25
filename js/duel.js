@@ -48,7 +48,7 @@ export const TEAMS = [
 ];
 
 // real time: no per-turn limit, the strong weapons have a stock per match
-const RT_STOCK = { rifle50: 5, granada: 4, canhao: 4, rpg: 3, galinha: 4, tesla: 4, bigorna: 3, bola: 3, gelo: 4, ima: 4, meteoro: 2, tornado: 2, pato: 3, c4: 4, antigrav: 3, buraco: 2, plasma: 2, santa: 2, ufo: 2, f22: 2, a10: 2, nuke: 1, soco: 3 };
+const RT_STOCK = { rifle50: 5, granada: 4, canhao: 4, rpg: 3, galinha: 4, tesla: 4, bigorna: 3, bola: 3, gelo: 4, ima: 4, meteoro: 2, tornado: 2, pato: 3, c4: 4, antigrav: 3, buraco: 2, plasma: 2, santa: 2, ufo: 2, f22: 2, a10: 2, nuke: 1, soco: 3, minigun: 360 };
 // pause between the computer's shots in real time (seconds)
 const RT_THINK = { facil: [4, 7], medio: [2.8, 5], dificil: [1.5, 2.8] };
 
@@ -61,14 +61,14 @@ export const RULES = {
   bigorna: { shots: 1, stock: 2 }, bola: { shots: 1, stock: 2 }, nuke: { shots: 1, stock: 1 },
   gelo: { shots: 1, stock: 3 }, ima: { shots: 1, stock: 3 }, meteoro: { shots: 1, stock: 1 }, tornado: { shots: 1, stock: 1 }, pato: { shots: 1, stock: 2 },
   c4: { shots: 1, stock: 3 }, antigrav: { shots: 1, stock: 2 }, buraco: { shots: 1, stock: 1 }, plasma: { shots: 1, stock: 2 }, santa: { shots: 1, stock: 1 }, ufo: { shots: 1, stock: 1 }, f22: { shots: 1, stock: 1 }, a10: { shots: 1, stock: 1 },
-  soco: { shots: 1, stock: 2 },
+  soco: { shots: 1, stock: 2 }, minigun: { shots: 120, stock: 2 },
 };
 
 // what the AI knows about each weapon's ballistics (full charge)
 const AI_SPEC = {
   pedra: { kind: 'arc', speed: 26, up: 2.5, grav: -13, wind: 0.35, hold: 0.75 },
   estilingue: { kind: 'arc', speed: 52, up: 0, grav: -9.81, wind: 0.25, hold: 1.15 },
-  pistola: { kind: 'ray', hold: 0.05 }, smg: { kind: 'ray', hold: 2.4 }, shotgun: { kind: 'ray', hold: 0.05 }, rifle50: { kind: 'ray', hold: 0.05 },
+  pistola: { kind: 'ray', hold: 0.05 }, smg: { kind: 'ray', hold: 2.4 }, minigun: { kind: 'ray', hold: 3 }, shotgun: { kind: 'ray', hold: 0.05 }, rifle50: { kind: 'ray', hold: 0.05 },
   granada: { kind: 'arc', speed: 17, up: 3.5, grav: -13, wind: 0.3, hold: 0.45 },
   canhao: { kind: 'arc', speed: 62, up: 1.5, grav: -13, wind: 0.08, hold: 0.05 },
   rpg: { kind: 'rocket', hold: 0.05 },
@@ -203,7 +203,7 @@ export class Duel {
     b.locked.delete(id);
     const cap = this.realtime ? RT_STOCK[id] : RULES[id].stock;
     const heavy = cap != null && cap !== Infinity;
-    b.stock[id] = heavy ? Math.min(2, cap) : Infinity;
+    b.stock[id] = heavy ? (id === 'minigun' && this.realtime ? 240 : Math.min(2, cap)) : Infinity;
   }
   liveTime() { return this.realtime ? this.liveT : this.totalT || 0; }
   get humans() { return this.seats.filter(s => s === 'human').length; }
@@ -558,7 +558,7 @@ export class Duel {
   }
   aiPickWeapon(b) {
     const opts = [];
-    const W = { rpg: 5, canhao: 5, granada: 3, rifle50: 3, shotgun: 2, smg: 2.2, pistola: 1.5, estilingue: 0.8, pedra: 0.4, fuzil: 2.6, galinha: 2.5, tesla: 3, bigorna: 4, bola: 4, nuke: 6, c4: 3, antigrav: 2, buraco: 4, plasma: 4, santa: 4, gelo: 2.5, ima: 2, meteoro: 4, tornado: 3, pato: 4, ufo: 4, f22: 5, a10: 5, soco: 3 };
+    const W = { rpg: 5, canhao: 5, granada: 3, rifle50: 3, shotgun: 2, smg: 2.2, pistola: 1.5, estilingue: 0.8, pedra: 0.4, fuzil: 2.6, galinha: 2.5, tesla: 3, bigorna: 4, bola: 4, nuke: 6, c4: 3, antigrav: 2, buraco: 4, plasma: 4, santa: 4, gelo: 2.5, ima: 2, meteoro: 4, tornado: 3, pato: 4, ufo: 4, f22: 5, a10: 5, soco: 3, minigun: 3.5 };
     for (let i = 0; i < b.weapons.length; i++) { const id = b.weapons[i].id; if (b.stock[id] > 0) opts.push([i, W[id] || 1]); }
     let tot = opts.reduce((a, o) => a + o[1], 0), r = Math.random() * tot, pick = opts[0][0];
     for (const [i, wg] of opts) { r -= wg; if (r <= 0) { pick = i; break; } }

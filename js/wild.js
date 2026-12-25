@@ -385,7 +385,7 @@ Object.assign(Audio.prototype, {
 
 // ---------------- categories (the arsenal panel follows this order) ----------------
 export const CATS = [
-  { id: 'classicas', name: 'Clássicas', color: '#4FA3FF', ids: ['pedra', 'estilingue', 'pistola', 'smg', 'shotgun', 'fuzil', 'rifle50'] },
+  { id: 'classicas', name: 'Clássicas', color: '#4FA3FF', ids: ['pedra', 'estilingue', 'pistola', 'smg', 'shotgun', 'fuzil', 'rifle50', 'minigun'] },
   { id: 'explosivas', name: 'Explosivas', color: '#FF6A3D', ids: ['granada', 'canhao', 'rpg', 'c4', 'santa', 'nuke', 'f22', 'a10'] },
   { id: 'energia', name: 'Energia', color: '#A07BFF', ids: ['tesla', 'gelo', 'plasma', 'ima', 'antigrav', 'buraco'] },
   { id: 'malucas', name: 'Malucas', color: '#35C97F', ids: ['galinha', 'bola', 'bigorna', 'pato', 'meteoro', 'tornado', 'ufo', 'soco', 'supremo'] },

@@ -11,11 +11,11 @@ const CONTENT = [
   { id: 'arma', w: 0 }, { id: 'municao', w: 30 }, { id: 'kit', w: 30 }, { id: 'armadilhas', w: 30 }, { id: 'capanga', w: 10 },
 ];
 const WNAME = { pistola: 'PISTOLA', smg: 'SUBMETRALHADORA', shotgun: 'SHOTGUN 12', rifle50: 'RIFLE .50', granada: 'GRANADA', canhao: 'CANHÃO', rpg: 'LANÇA-FOGUETES', rifle50s: 'TIRO DE .50',
-  fuzil: 'FUZIL DE ASSALTO', galinha: 'GALINHA-BOMBA', tesla: 'RAIO TESLA', bigorna: 'BIGORNA', bola: 'BOLA DE DEMOLIÇÃO', nuke: 'MINI-NUKE', c4: 'C4', antigrav: 'ANTIGRAVIDADE', buraco: 'BURACO NEGRO', plasma: 'CANHÃO DE PLASMA', santa: 'GRANADA SAGRADA', gelo: 'RAIO CONGELANTE', ima: 'SUPER ÍMÃ', meteoro: 'CHUVA DE METEOROS', tornado: 'TORNADO', pato: 'PATO GIGANTE', ufo: 'DISCO VOADOR', f22: 'CAÇA F-22', a10: 'A-10 THUNDERBOLT', soco: 'MEGA PUNCH' };
+  fuzil: 'FUZIL DE ASSALTO', galinha: 'GALINHA-BOMBA', tesla: 'RAIO TESLA', bigorna: 'BIGORNA', bola: 'BOLA DE DEMOLIÇÃO', nuke: 'MINI-NUKE', c4: 'C4', antigrav: 'ANTIGRAVIDADE', buraco: 'BURACO NEGRO', plasma: 'CANHÃO DE PLASMA', santa: 'GRANADA SAGRADA', gelo: 'RAIO CONGELANTE', ima: 'SUPER ÍMÃ', meteoro: 'CHUVA DE METEOROS', tornado: 'TORNADO', pato: 'PATO GIGANTE', ufo: 'DISCO VOADOR', f22: 'CAÇA F-22', a10: 'A-10 THUNDERBOLT', soco: 'MEGA PUNCH', minigun: 'MINIGUN M134' };
 // order the weapons come out of the crates in "armas nas caixas" (the mini-nuke last)
-const WORDER = ['pistola', 'smg', 'shotgun', 'granada', 'galinha', 'fuzil', 'rifle50', 'tesla', 'bola', 'gelo', 'soco', 'canhao', 'c4', 'bigorna', 'ima', 'rpg', 'pato', 'antigrav', 'plasma', 'tornado', 'buraco', 'ufo', 'meteoro', 'santa', 'a10', 'f22', 'nuke'];
+const WORDER = ['pistola', 'smg', 'shotgun', 'granada', 'galinha', 'fuzil', 'rifle50', 'tesla', 'bola', 'gelo', 'soco', 'canhao', 'c4', 'bigorna', 'ima', 'rpg', 'pato', 'antigrav', 'plasma', 'minigun', 'tornado', 'buraco', 'ufo', 'meteoro', 'santa', 'a10', 'f22', 'nuke'];
 // weapons with a stock per match that a crate can refill by one (not the mini-nuke)
-const AMMO = { rifle50: 'TIRO DE .50', granada: 'GRANADA', canhao: 'BALA DE CANHÃO', rpg: 'FOGUETE', fuzil: 'PENTE DE FUZIL', galinha: 'GALINHA-BOMBA', tesla: 'CARGA TESLA', bigorna: 'BIGORNA', bola: 'BOLA DE DEMOLIÇÃO', c4: 'C4', antigrav: 'ANTIGRAVIDADE', plasma: 'CARGA DE PLASMA', gelo: 'CARGA DE GELO', ima: 'SUPER ÍMÃ', pato: 'PATO GIGANTE', soco: 'MEGA PUNCH' };
+const AMMO = { rifle50: 'TIRO DE .50', granada: 'GRANADA', canhao: 'BALA DE CANHÃO', rpg: 'FOGUETE', fuzil: 'PENTE DE FUZIL', galinha: 'GALINHA-BOMBA', tesla: 'CARGA TESLA', bigorna: 'BIGORNA', bola: 'BOLA DE DEMOLIÇÃO', c4: 'C4', antigrav: 'ANTIGRAVIDADE', plasma: 'CARGA DE PLASMA', gelo: 'CARGA DE GELO', ima: 'SUPER ÍMÃ', pato: 'PATO GIGANTE', soco: 'MEGA PUNCH', minigun: 'FITA DA MINIGUN' };
 const ORDERS = [
   { id: 'fetch', label: 'Buscar caixa', sub: 'corre até ela e volta' },
   { id: 'repair', label: 'Reparar', sub: 'tapa buracos · 1 kit', cost: 'kit' },
@@ -509,7 +509,7 @@ export class Crew {
     if (pick === 'municao' && !refill.length) pick = 'kit';
     if (pick === 'municao') {
       const ids = refill, id = ids[(Math.random() * ids.length) | 0];
-      if (boss.stock[id] !== Infinity) boss.stock[id]++;
+      if (boss.stock[id] !== Infinity) boss.stock[id] += id === 'minigun' && this.duel.realtime ? 120 : 1;
       msg = `+1 ${AMMO[id]}`;
     } else if (pick === 'kit') { st.kit++; msg = '+1 KIT DE REPARO'; }
     else if (pick === 'armadilhas') {
