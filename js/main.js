@@ -11,6 +11,7 @@ import { Vapor, buildVapor } from './vapor.js';
 import { Sobrado, buildSobrado } from './sobrado.js';
 import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, specialClear } from './arsenal.js';
 import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
+import './sky.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -64,8 +65,8 @@ const QUALITY = {
   alta: { name: 'Alta', pr: 2, shadows: true, shadowSize: 2048, maxBodies: 320, maxFrozen: 5000, maxParticles: 2200, maxChips: 800, debris: 90, fx: 1 },
 };
 
-// weapon icons: 3D renders of each weapon in one sheet (icons.webp, 5 columns, in the order of the categories)
-const weaponIcon = (id, s = 24) => { const n = Math.max(0, WORDER_UI.indexOf(id)); return `<span class="wimg" style="width:${s}px;height:${s}px;background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 25}%" aria-hidden="true"></span>`; };
+// weapon icons: 3D renders of each weapon in one sheet (icons.webp, 5 columns by 6 rows, in the order of the categories)
+const weaponIcon = (id, s = 24) => { const n = Math.max(0, WORDER_UI.indexOf(id)); return `<span class="wimg" style="width:${s}px;height:${s}px;background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 20}%" aria-hidden="true"></span>`; };
 
 class Game {
   constructor() {
@@ -663,7 +664,10 @@ class Game {
     const wob = this.aimWobble;
     cam.rotation.set(0, 0, 0, 'YXZ');
     cam.rotation.y = p.yaw + (Math.sin(t * 37) * 0.025 * sh) + Math.sin(t * 9.1) * wob;
-    cam.rotation.x = p.pitch + (Math.sin(t * 41 + 1) * 0.03 * sh) + Math.sin(t * 11.3) * wob;
+    // something in the sky: the view tilts up a little by itself, unless the finger is moving the aim
+    if (Math.abs(p.pitch - (this._gp || 0)) > 0.012 && this.recoilP < 0.002) this._gOff = 1; this._gp = p.pitch; this._gOff = Math.max(0, (this._gOff || 0) - dt);
+    this.glance = (this.glance || 0) + (((this._gOff > 0 || this.zoomed ? 0 : this.skyLook) || 0) - (this.glance || 0)) * Math.min(1, dt * 3.2); this.skyLook = 0;
+    cam.rotation.x = p.pitch + this.glance * Math.max(0, Math.min(0.34, 0.45 - p.pitch)) + (Math.sin(t * 41 + 1) * 0.03 * sh) + Math.sin(t * 11.3) * wob;
     cam.rotation.z = Math.sin(t * 29 + 2) * 0.02 * sh;
     cam.position.x += Math.sin(t * 47) * 0.06 * sh; cam.position.y += Math.sin(t * 53 + 3) * 0.06 * sh;
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
@@ -671,7 +675,7 @@ class Game {
     // fov
     const targetFov = this.zoomed ? (this.weapons[this.wi].id === 'rifle50' ? 16 : 40) : this.baseFov;
     this.fovKick *= Math.exp(-dt * 6);
-    cam.fov += (targetFov + this.fovKick - cam.fov) * Math.min(1, dt * 14);
+    cam.fov += (targetFov + this.fovKick + this.glance * 9 - cam.fov) * Math.min(1, dt * 14);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld(true);
     this.audio.setListener(cam.position, cam.getWorldDirection(new THREE.Vector3()));
@@ -844,7 +848,7 @@ class Game {
 
   // ---------------- weapons support ----------------
   impactFX(point, normal, m, strength, cell, kind) {
-    if (this.vapor && this.vapor.splash && point.y < 0.1 && this.vapor.splash(point, 0.25 + Math.min(1, strength || 0) * 0.5)) return;
+    if (this.vapor && this.vapor.bubbles && this.vapor.underwater(point)) { this.vapor.bubbles(point, 6); return; } // already splashed on the way in
     const def = MATS[m] || MATS[MAT.CONCRETE];
     const n = normal || new THREE.Vector3(0, 1, 0);
     if (m === MAT.METAL) {
@@ -880,6 +884,7 @@ class Game {
       if (bh && bh.t < bt) { bt = bh.t; best = 'b'; }
       if (boh && boh.t < bt) { bt = boh.t; best = 'boss'; }
       const end = origin.clone().addScaledVector(dir, best ? bt : 120);
+      if (this.vapor && this.vapor.shot && best !== 'boss' && this.vapor.shot(origin, dir, best ? bt : 120, opts.kind === 'pellet' ? 0.35 : opts.kind === 'ar' ? 0.75 : 0.6) && best === 't') return th;
       if (opts.tracer && pass === 0) this.fx.tracer(from, end, opts.tracerW || 0.02, 0.06);
       if (!best) return null;
       if (best === 'boss') {
@@ -945,6 +950,7 @@ class Game {
       if (boh) { const p = o.clone().addScaledVector(dir, boh.t); this.duel.damage(boh.b, boh.head ? 45 : 28, '.50', p); boh.b.vel.addScaledVector(dir, 6); boh.b.vel.y += 2; boh.b.knockT = 0.5; boh.b.onGround = false; }
     }
     this.fx.tracer(opts.from, o.clone().addScaledVector(dir, Math.min(endT, 160)), 0.05, 0.12, 0xfff2c0);
+    if (this.vapor && this.vapor.shot && this.vapor.shot(o, dir, endT + 0.1, 1.4) && !hits.length) return null;
     let k = 0;
     for (const h of hits) {
       const frac = 1 - k / Math.max(1, hits.length);
@@ -991,12 +997,13 @@ class Game {
         if (this.duel && p.owner && !p.impactSent && !p.exploded) this.duel.onImpact(p.pos);
         this.scene.remove(p.mesh); if (p.thrust) p.thrust.stop(); this.projectiles.splice(i, 1); continue;
       }
-      if (SPECIAL.has(p.type) && specialUpdate(this, p, dt)) continue;
+      const wy = p.pos.y; if (SPECIAL.has(p.type) && specialUpdate(this, p, dt)) { if (this.vapor && this.vapor.enter && !p.open) this.vapor.enter(p, wy, dt); continue; }
       if (this.duel && p.rolling && !p.impactSent) { p.impactSent = true; this.duel.onImpact(p.pos); }
       const speed = p.vel.length();
       const steps = Math.max(1, Math.ceil(speed * dt / 0.2));
       const h = dt / steps;
       for (let s = 0; s < steps && !p.dead && !p.open; s++) this.stepProjectile(p, h); // p.open: a zone started mid-frame
+      if (this.vapor && this.vapor.enter && !p.open) { this.vapor.enter(p, wy, dt); if (p.dead) { p.mesh.position.copy(p.pos); continue; } }
       p.mesh.position.copy(p.pos);
       if (p.type === 'rocket' || p.type === 'nuke') p.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), p.vel.clone().normalize());
       if (p.type === 'nuke' && p.mesh.userData.light) p.mesh.userData.light.visible = (p.age * 5) % 1 < 0.5;
@@ -1258,7 +1265,7 @@ class Game {
     fx.tracer(mid, mid.clone().add(new THREE.Vector3(R(-1, 1), R(-1, 0.5), R(-1, 1))), 0.015, 0.08, 0xbfe4ff);
     fx.light(from, 20, 0.12, 0x80c0ff);
     fx.flashSprite(from, 1.5, [0.6, 0.8, 1], 0.08);
-    this.audio.zap(charge);
+    this.audio.zap(charge); if (this.vapor && this.vapor.shot && this.vapor.shot(o, dir, hit ? hit.t : range, 0.9)) this.vapor.electric(end, charge);
     if (!hit) return;
     const p = hit.point;
     fx.light(p, 50 * charge, 0.25, 0x80c0ff);
@@ -1480,7 +1487,7 @@ class Game {
     }
     // --- sound
     const sdelay = 0;
-    if (opts.source !== 'meteor') { // meteors bring their own impact sounds
+    if (opts.source !== 'meteor' && opts.source !== 'gbu') { // meteors and the jet's bomb bring their own impact sounds
       this.audio.play('explosion', { pos, vol: 1, rate: 1.05 - P * 0.15, reverb: under ? 0.3 : 0.8, ref: 14, lowpass: under ? 700 : undefined });
       if (P >= 1.2 && !under) this.audio.play('cannon', { pos, vol: 0.9, rate: 0.55, idx: 1, reverb: 0.6, ref: 14 });
       this.audio.thump(P * 1.1, { pos });

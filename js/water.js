@@ -22,7 +22,7 @@ const SKY = `vec3 skyCol(vec3 v, vec3 sunDir, float gloom, float ember){
 export class WaterLook {
   // box: x0, x1, z0, z1, floor; n: grid size; sky: the sky's uniforms (shared, so storms darken the water too)
   constructor(box, n, sky) {
-    this.n = n; this.data = new Uint8Array(n * n * 4).fill(128); const t = this.map = new THREE.DataTexture(this.data, n, n); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    this.n = n; this.data = new Uint8Array(n * n * 4); const t = this.map = new THREE.DataTexture(this.data, n, n); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
     const [x0, x1, z0, z1] = box, U = this.U = {
       uT: { value: 0 }, uLevel: { value: 0 }, uMap: { value: t }, uCaus: { value: causticTexture() }, uBox: { value: new THREE.Vector4(x0, z0, x1 - x0, z1 - z0) }, uN: { value: n },
       sunDir: sky.sunDir, gloom: sky.gloom, ember: sky.ember, uFade: { value: 1 },
@@ -46,6 +46,8 @@ export class WaterLook {
           vec2 q = vW.xz + s * 0.25; float bub = texture2D(uCaus, q * 0.55 + uT * 0.01).r * 0.6 + texture2D(uCaus, q.yx * 1.35 - uT * 0.02).r * 0.6;
           float foam = smoothstep(0.12, 0.75, wave(vW.xz).z * (0.45 + bub)); 
           col = mix(col, mix(vec3(0.95,0.99,1.0), vec3(0.30,0.24,0.26), gloom * 0.8), foam); a = max(a, foam * 0.92);
+          float ic = smoothstep(0.15, 0.6, wave(vW.xz).w * (0.6 + bub)); vec2 iq = vW.xz * 0.9; float cr = smoothstep(0.35, 0.9, texture2D(uCaus, iq).r) * 0.7 + smoothstep(0.4, 0.9, texture2D(uCaus, iq.yx * 2.3).r) * 0.35;
+          col = mix(col, (vec3(0.66,0.85,0.94) + cr * 0.4) * (1.0 - gloom * 0.7) + sky * 0.12, ic); a = mix(a, 0.93, ic);
           col += glint; a = clamp(a + glint.r * 0.8, 0.0, 1.0);
           gl_FragColor = vec4(col, a);
         }`,
@@ -70,11 +72,11 @@ export class WaterLook {
     };
   }
   // h: heights, f: foam (0..1), dx: grid step
-  upload(h, f, dx) {
+  upload(h, f, dx, ice) {
     const n = this.n, d = this.data, k2 = 0.5 / dx / 2.4 * 255;
     for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) {
       const c = i + k * n, a = (h[i ? c - 1 : c] - h[i < n - 1 ? c + 1 : c]) * k2 + 128, b = (h[k ? c - n : c] - h[k < n - 1 ? c + n : c]) * k2 + 128, q = c * 4;
-      d[q] = a < 0 ? 0 : a > 255 ? 255 : a; d[q + 1] = b < 0 ? 0 : b > 255 ? 255 : b; d[q + 2] = Math.min(255, f[c] * 255);
+      d[q] = a < 0 ? 0 : a > 255 ? 255 : a; d[q + 1] = b < 0 ? 0 : b > 255 ? 255 : b; d[q + 2] = Math.min(255, f[c] * 255); d[q + 3] = ice ? ice[c] * 255 : 0;
     }
     this.map.needsUpdate = true;
   }
@@ -97,7 +99,7 @@ export class Spray {
   update(dt, land) {
     let n = 0; const P = this.p;
     for (let i = 0; i < P.length; i++) {
-      const o = P[i]; o.t += dt; if (o.t > o.life) continue; const k = Math.exp(-o.drag * dt); o.vx *= k; o.vz *= k; o.vy = o.vy * k - (o.mist ? 5 : 11) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+      const o = P[i]; o.t += dt; if (o.t > o.life) continue; if (o.up) { o.x += Math.sin(o.t * 9 + i) * 0.25 * dt; o.y += o.up * dt; o.z += Math.cos(o.t * 8 + i) * 0.25 * dt; if (land(o)) continue; P[n++] = o; continue; } const k = Math.exp(-o.drag * dt); o.vx *= k; o.vz *= k; o.vy = o.vy * k - (o.mist ? 5 : 11) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
       if (o.vy < 0 && land(o)) continue; P[n++] = o;
     }
     P.length = n;

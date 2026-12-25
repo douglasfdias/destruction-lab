@@ -118,6 +118,7 @@ export function plasmaShot(g, o, dir, from) {
   }
   if (th) { g.crater(th.point.x, th.point.z, duel ? 1.2 : 1.9, duel ? 0.8 : 1.9); fx.light(th.point, 160, 0.6, 0x50d8ff); fx.shockwave(th.point, 6, 0.4); fx.chipsBurst(th.point, 24, 0x5d4a33, 9, 0.12, V3(0, 1, 0)); }
   if (g.duel) g.duel.onImpact(o.clone().addScaledVector(dir, cells.size ? first : end));
+  if (g.vapor && g.vapor.shot) g.vapor.shot(o, dir, end + 1, 2.4, true);
   g.audio.plasma(); if (cells.size > 20) g.later(0.3, () => g.audio.collapse(0.9, { pos: o.clone().addScaledVector(dir, first) }));
   g.slowmo(0.4, 0.5);
 }
@@ -470,7 +471,7 @@ function gravUpdate(g, p, dt) {
 // per-frame behaviour. Returns true if the projectile must not fly this frame.
 export function specialUpdate(g, p, dt) {
   if (EXT[p.type]) return EXT[p.type].update(g, p, dt);
-  if (p.open) { p.t += dt; if (p.type === 'hole') holeUpdate(g, p, dt); else gravUpdate(g, p, dt); return true; }
+  if (p.open) { p.t += dt; if (g.vapor && g.vapor.pull) g.vapor.pull(p.pos, 3, p.type === 'hole' ? 1 : 0.7, dt, p.pos.y + (p.type === 'hole' ? 0 : 4)); if (p.type === 'hole') holeUpdate(g, p, dt); else gravUpdate(g, p, dt); return true; }
   if (p.type === 'hole' && p.age > 1.5 || p.type === 'grav' && p.age > 1.8) { openZone(g, p, p.pos.clone()); return true; }
   if (p.type === 'c4') {
     p.fuse -= dt;

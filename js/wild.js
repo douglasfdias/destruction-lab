@@ -55,6 +55,7 @@ function freezeAt(g, w, rad, big) {
   g.fx.tracer(from, end, big ? 0.12 : 0.05, big ? 0.25 : 0.07, 0x9fe8ff); g.fx.tracer(from, end, big ? 0.05 : 0.02, big ? 0.25 : 0.07, 0xffffff);
   g.fx.light(end, big ? 60 : 14, big ? 0.5 : 0.1, 0x80d8ff);
   if (big) { g.audio.shimmer(true, { vol: 0.5 }); g.audio.zap(0.3, { vol: 0.3 }); }
+  if (g.vapor && g.vapor.freeze && g.vapor.freeze(o, dir, hit ? hit.t : 34, big ? 1.8 : 0.9)) return; // the pool freezes over
   if (!hit) return;
   g.fx.smoke(end, { color: [0.86, 0.96, 1], a: 0.3, s0: 0.3, s1: 1.5, life: 1, vy: 0.3 });
   for (let i = 0; i < (big ? 24 : 2); i++) g.fx.spark(end, V3(R(-3, 3), R(-1, 3), R(-3, 3)), { size: 0.06, life: 0.5, g: -3, g0: 0.95, b0: 1 });
@@ -258,7 +259,7 @@ EXT.twister = {
     }
     for (let i = 0; i < 2; i++) { const a = R(0, 6.28), r = R(1, 3) * S; g.fx.dust(V3(p.pos.x + Math.cos(a) * r, p.pos.y + 0.2, p.pos.z + Math.sin(a) * r), [0.62, 0.55, 0.46], { a: 0.4, s0: 0.6, s1: 2.2, vx: -Math.sin(a) * 6, vz: Math.cos(a) * 6, vy: R(0.5, 2), life: 0.9 }); }
     for (const b of duel ? people(g) : [g.player]) { if (!b.vel || Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z) > 3.4 * S) continue; if (swirl(b.pos, b.vel, 6)) { b.vel.y += 16 * dt; b.onGround = false; b.knockT = 0.25; if (duel && (b.windT || 0) < g.clockT) { b.windT = g.clockT + 0.8; g.duel.damage(b, 6, 'tornado', b.pos.clone().add(V3(0, 1.8, 0))); } } }
-    g.shake(dt * 1.1);
+    g.shake(dt * 1.1); if (g.vapor && g.vapor.pull) g.vapor.pull(p.pos, 2.6 * S, 0.8 * k, dt, p.pos.y + 7, 7); // waterspout
     if (g.vapor) g.vapor.knock(V3(p.pos.x, 0.4, p.pos.z), 1.8, V3(0, 6, 0));
     if (p.t >= p.dur) { p.dead = true; p.exploded = true; }
     return true;
@@ -384,9 +385,9 @@ Object.assign(Audio.prototype, {
 // ---------------- categories (the arsenal panel follows this order) ----------------
 export const CATS = [
   { id: 'classicas', name: 'Clássicas', color: '#4FA3FF', ids: ['pedra', 'estilingue', 'pistola', 'smg', 'shotgun', 'fuzil', 'rifle50'] },
-  { id: 'explosivas', name: 'Explosivas', color: '#FF6A3D', ids: ['granada', 'canhao', 'rpg', 'c4', 'galinha', 'santa', 'nuke'] },
+  { id: 'explosivas', name: 'Explosivas', color: '#FF6A3D', ids: ['granada', 'canhao', 'rpg', 'c4', 'santa', 'nuke', 'f22', 'a10'] },
   { id: 'energia', name: 'Energia', color: '#A07BFF', ids: ['tesla', 'gelo', 'plasma', 'ima', 'antigrav', 'buraco'] },
-  { id: 'malucas', name: 'Malucas', color: '#35C97F', ids: ['bola', 'bigorna', 'pato', 'meteoro', 'tornado'] },
+  { id: 'malucas', name: 'Malucas', color: '#35C97F', ids: ['galinha', 'bola', 'bigorna', 'pato', 'meteoro', 'tornado', 'ufo'] },
 ];
 export const WORDER_UI = CATS.flatMap(c => c.ids);
 WEAPONS.push(FreezeRay, Magnet, Meteors, Tornado, GiantDuck);

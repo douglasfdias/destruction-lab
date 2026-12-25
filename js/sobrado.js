@@ -200,7 +200,7 @@ export class Sobrado extends Vapor {
 
   // ---------- pool: a hole in the ground with a tiled shell, and a sheet of water that really ripples ----------
   buildPool() {
-    const g = this.g, T = g.terrain, P = this.pool = { level: LEVEL, target: LEVEL, hp: 100, h: new Float32Array(NW * ND), v: new Float32Array(NW * ND), f: new Float32Array(NW * ND) };
+    const g = this.g, T = g.terrain, P = this.pool = { level: LEVEL, target: LEVEL, hp: 100, h: new Float32Array(NW * ND), v: new Float32Array(NW * ND), f: new Float32Array(NW * ND), ice: new Float32Array(NW * ND), cold: 0 };
     const look = this.look = new WaterLook([PX0, PX1, PZ0, PZ1], NW, g.sky.material.uniforms); this.spray = new Spray(); this.group.add(this.spray.points);
     const pos = T.geo.attributes.position;
     for (let k = 0; k < T.n; k++) for (let i = 0; i < T.n; i++) { const x = i * T.res - T.size / 2, z = k * T.res - T.size / 2; if (x >= PX0 && x <= PX1 && z >= PZ0 && z <= PZ1) { const id = i + k * T.n; T.h[id] = FLOOR - 0.08; pos.setY(id, FLOOR - 0.08); } }
@@ -224,7 +224,44 @@ export class Sobrado extends Vapor {
   inPool(p, m = 0) { return p.x > PX0 - m && p.x < PX1 + m && p.z > PZ0 - m && p.z < PZ1 + m; }
   waterAt(x, z) { const i = Math.round((x - PX0) / (PX1 - PX0) * (NW - 1)), k = Math.round((z - PZ0) / (PZ1 - PZ0) * (ND - 1)); return this.pool.level + (i >= 0 && k >= 0 && i < NW && k < ND ? this.pool.h[i + k * NW] : 0); }
   foam(x, z, r, a) { const f = this.pool.f; for (let k = 0; k < ND; k++) for (let i = 0; i < NW; i++) { const dx = PX0 + i * DX - x, dz = PZ0 + k * DX - z, q = (dx * dx + dz * dz) / (r * r); if (q < 3) { const c = i + k * NW; f[c] = Math.min(1.3, f[c] + a * Math.exp(-q)); } } }
-  underwater(p) { return this.wet && this.inPool(p) && p.y < this.pool.level + 0.5; }
+  // ---- things that touch the water ----
+  cross(o, dir, len) { if (!this.wet || dir.y > -0.01) return null; const t = (this.pool.level - o.y) / dir.y; if (t < 0 || t > len) return null; const p = o.clone().addScaledVector(dir, t); return this.inPool(p) ? p : null; } // where a ray meets the water
+  // a shot along a ray: where it goes through the surface, a jet of water and a trail of bubbles down to the bottom
+  shot(o, dir, len, s, hot) {
+    const p = this.cross(o, dir, len); if (!p) return false; const t = p.distanceTo(o);
+    const i = Math.round((p.x - PX0) / DX) + Math.round((p.z - PZ0) / DX) * NW; if (this.pool.ice[i] > 0.3) { this.crackIce(p, 0.5 + s * 0.6); }
+    this.splash(p, s); this.jet(p, s); const deep = Math.min(len - t, (p.y - FLOOR) / -dir.y); for (let k = 0; k < 3 + s * 7; k++) this.bubbles(p.clone().addScaledVector(dir, Math.random() * deep), 1);
+    if (hot) for (let k = 0; k < 26; k++) this.spray.add(p.x + R(-0.6, 0.6), p.y + 0.1, p.z + R(-0.6, 0.6), R(-1, 1), R(2, 7), R(-1, 1), R(0.8, 1.8), R(1.2, 2.6), 0.9); // steam
+    return true;
+  }
+  jet(p, s) { const n = Math.round(8 + s * 16), y = this.waterAt(p.x, p.z); for (let i = 0; i < n; i++) this.spray.add(p.x + R(-0.04, 0.04), y, p.z + R(-0.04, 0.04), R(-0.35, 0.35), R(0.35, 1) * (3 + s * 4.5), R(-0.35, 0.35), R(0.03, 0.06 + s * 0.025), R(0.8, 1.7)); } // thin column, like a bullet makes
+  bubbles(p, n) { if (!this.wet) return; for (let i = 0; i < n; i++) { const o = this.spray, y = Math.max(FLOOR + 0.05, p.y + R(-0.1, 0.1)); o.add(p.x + R(-0.12, 0.12), y, p.z + R(-0.12, 0.12), 0, 0, 0, R(0.02, 0.06), 4); o.p[o.p.length - 1].up = R(0.7, 1.5); } }
+  // a projectile this frame: splash going in, drag and bubbles below
+  enter(p, was, dt) {
+    if (!this.wet || !this.inPool(p.pos)) { p._in = false; return; }
+    const big = { duck: 2.1, wreck: 0.4, anvil: 0.4, nuke: 0.5, meteor: 0.6, gbu: 0.4 }[p.type] || 0.1, y = this.waterAt(p.pos.x, p.pos.z), low = p.pos.y - big;
+    if (low > y) { if (p._in) { p._in = false; if (p.vel.y > 2) this.splash(p.pos, big > 1 ? 1.45 : 0.4); } return; }
+    if (!p._in) { p._in = true; const s = { rock: 0.55, ball: 0.4, grenade: 0.6, chicken: 0.9, holy: 0.8, c4: 0.5, cannonball: 1.45, wreck: 2.2, anvil: 2.2, nuke: 1.9, duck: 3, rocket: 1.2, meteor: 2, gbu: 2, hole: 0.5, grav: 0.5, twister: 0.5 }[p.type] || 0.5; this.splash(p.pos, s); if (s < 1.5) this.jet(p.pos, s * 0.8); if (p.type !== 'duck' && p.type !== 'gbu' && p.type !== 'meteor') p.vel.multiplyScalar(p.type === 'rocket' ? 0.3 : 0.42); }
+    if (p.type === 'duck' || p.type === 'gbu' || p.type === 'meteor') return;
+    const under = p.pos.y < y; if (p.type === 'rocket') { if (p.thrust) { p.thrust.stop(); p.thrust = null; } p.wet = (p.wet || 0) + dt; this.bubbles(p.pos, 3); if (p.wet > 0.16) { this.g.explode(p.pos.clone(), 1.6, 4.4, { source: 'rocket' }); p.dead = p.exploded = true; } p.vel.multiplyScalar(Math.exp(-3 * dt)); return; }
+    if (!under) return; const float = p.type === 'chicken'; p.vel.multiplyScalar(Math.exp(-(float ? 2.6 : 3.2) * dt)); p.vel.y += (float ? 26 : 8) * dt; if (p.rolling) p.rolling = p.pos.y < FLOOR + 0.3;
+    if (Math.random() < dt * 14) this.bubbles(p.pos, 1); if (float && Math.random() < dt * 8) this.press(p.pos.x, p.pos.z, 0.3, 0.5);
+  }
+  electric(p, k) { const lev = this.pool.level; for (let i = 0; i < 16; i++) { const a = R(0, 6.283), r = R(0.5, 3.4), q = V3(Math.max(PX0, Math.min(PX1, p.x + Math.cos(a) * r)), lev + 0.06, Math.max(PZ0, Math.min(PZ1, p.z + Math.sin(a) * r))); this.g.later(R(0, 0.35), () => this.g.fx.tracer(V3(p.x + R(-0.5, 0.5), lev + 0.06, p.z + R(-0.5, 0.5)), q, 0.03, 0.09, 0x9fd8ff)); } this.foam(p.x, p.z, 1.4, 0.8 * k); }
+  // tornado, black hole, antigravity, flying saucer: lift the water toward a point (y1), swirling
+  pull(c, r, k, dt, y1, reach = 16) {
+    if (!this.wet || !this.inPool(c, r)) return; const x = Math.max(PX0 + 0.3, Math.min(PX1 - 0.3, c.x)), z = Math.max(PZ0 + 0.3, Math.min(PZ1 - 0.3, c.z)); if (c.y - this.pool.level > reach + 3) return;
+    this.press(x, z, Math.min(1.6, r * 0.55), -9 * k * dt); this.foam(x, z, r * 0.7, dt * 1.6 * k); const y = this.pool.level, h = Math.max(2, Math.min(reach, y1 - y)); this.pullT = (this.pullT || 0) + dt * 90 * k;
+    while (this.pullT > 1) { this.pullT--; const a = R(0, 6.283), q = r * 0.75 * Math.sqrt(Math.random()), px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; if (!this.inPool({ x: px, z: pz })) continue; const v = Math.sqrt(2 * 11 * h) * R(0.7, 1.05), T = v / 11; this.spray.add(px, this.waterAt(px, pz) + 0.05, pz, (x - px) / T - Math.sin(a) * 2, v, (z - pz) / T + Math.cos(a) * 2, Math.random() < 0.12 ? R(0.3, 0.6) : R(0.03, 0.09), T * 1.9, 0.1); }
+  }
+  breeze(at, d) { if (!this.wet) return; for (let i = 0; i < 26; i++) this.press(R(PX0, PX1), R(PZ0, PZ1), 0.4, R(-1.1, 1.1)); for (let i = 0; i < 60; i++) { const x = R(PX0, PX1), z = R(PZ0, PZ1); this.spray.add(x, this.pool.level + 0.05, z, d.x * R(2, 6), R(0.6, 2), d.z * R(2, 6), R(0.02, 0.05), 1); } } // a jet passing low
+  freeze(o, dir, len, r) {
+    const p = this.cross(o, dir, len); if (!p) return false;
+    const I = this.pool.ice; for (let k = 0; k < ND; k++) for (let i = 0; i < NW; i++) { const q = Math.hypot(PX0 + i * DX - p.x, PZ0 + k * DX - p.z) / r; if (q < 1.5) { const c = i + k * NW; I[c] = Math.min(1, I[c] + Math.exp(-q * q * 2) * 0.35); } }
+    this.pool.cold = 9; this.spray.add(p.x, p.y + 0.1, p.z, R(-0.4, 0.4), R(0.6, 1.4), R(-0.4, 0.4), R(0.4, 0.8), 0.9, 1); if ((this.iceT || 0) <= 0) { this.iceT = 0.35; this.g.audio.play('glasshit', { pos: p, vol: 0.5, rate: R(0.6, 0.8) }); } return true;
+  }
+  crackIce(p, r) { const I = this.pool.ice; let n = 0; for (let k = 0; k < ND; k++) for (let i = 0; i < NW; i++) { const c = i + k * NW; if (I[c] > 0.2 && Math.hypot(PX0 + i * DX - p.x, PZ0 + k * DX - p.z) < r) { I[c] = 0; n++; } } if (n) { for (let i = 0; i < Math.min(24, n * 2); i++) this.g.fx.shard(V3(p.x + R(-r, r) * 0.6, this.pool.level + 0.1, p.z + R(-r, r) * 0.6), V3(R(-3, 3), R(2, 6), R(-3, 3))); this.g.audio.play('glassbreak', { pos: p, vol: 0.7, rate: R(0.8, 1) }); } }
+  underwater(p) { return this.wet && this.inPool(p, 0.5) && p.y < this.pool.level + 0.5; }
   press(x, z, r, a) { // push the surface down (or up): the waves do the rest
     const P = this.pool; for (let k = 0; k < ND; k++) for (let i = 0; i < NW; i++) { const dx = PX0 + i / (NW - 1) * (PX1 - PX0) - x, dz = PZ0 + k / (ND - 1) * (PZ1 - PZ0) - z, q = (dx * dx + dz * dz) / (r * r); if (q < 4) P.v[i + k * NW] -= a * Math.exp(-q); }
   }
@@ -232,6 +269,7 @@ export class Sobrado extends Vapor {
   splash(p, s) { // s: 0.2 a pebble ... 3 a rocket
     if (!this.wet || !this.inPool(p)) return false;
     const y = this.waterAt(p.x, p.z), q = V3(p.x, y + 0.1, p.z), S = this.spray, big = s > 1.5;
+    if (big && this.pool.cold > 0) this.crackIce(p, 0.8 + s);
     this.press(p.x, p.z, big ? 0.7 + s * 0.22 : 0.2 + s * 0.28, big ? -2.6 - s * 1.2 : 1.8 + s * 2.6); this.foam(p.x, p.z, big ? 0.7 + s * 0.55 : 0.22 + s * 0.4, big ? 1.3 : 0.7 + s * 0.5);
     const ring = big ? 90 : Math.round(8 + s * 26), up = big ? 4.5 + s * 1.6 : 1.8 + s * 2.6;
     for (let i = 0; i < ring; i++) { const a = i / ring * 6.283 + R(-0.1, 0.1), o = R(0.5, 1.15) * (big ? 2.6 + s * 0.5 : 0.7 + s * 1.3); S.add(p.x + Math.cos(a) * 0.15, y + 0.05, p.z + Math.sin(a) * 0.15, Math.cos(a) * o, R(0.55, 1) * up, Math.sin(a) * o, R(0.03, 0.05 + s * 0.015), R(1, 2)); } // crown
@@ -258,7 +296,7 @@ export class Sobrado extends Vapor {
   }
 
   updatePool(dt) {
-    const P = this.pool, g = this.g; this.spT = (this.spT || 0) - dt;
+    const P = this.pool, g = this.g; this.spT = (this.spT || 0) - dt; this.iceT = (this.iceT || 0) - dt;
     if (this.mend) { // a crater's raised rim must not poke through the tiles while they hold
       this.mend = false; const T = g.terrain, pos = T.geo.attributes.position;
       if (this.shell.visible) { for (let k = 0; k < T.n; k++) for (let i = 0; i < T.n; i++) { const x = i * T.res - T.size / 2, z = k * T.res - T.size / 2, id = i + k * T.n; if (x >= PX0 && x <= PX1 && z >= PZ0 && z <= PZ1 && T.h[id] !== FLOOR - 0.08) { T.h[id] = FLOOR - 0.08; pos.setY(id, FLOOR - 0.08); } } pos.needsUpdate = true; T.geo.computeVertexNormals(); }
@@ -274,12 +312,13 @@ export class Sobrado extends Vapor {
         let mean = 0; for (let c = 0; c < h.length; c++) { h[c] += v[c] * q; mean += h[c]; } mean /= h.length; // the amount of water doesn't change
         for (let c = 0; c < h.length; c++) { const y = h[c] - mean; h[c] = y > 1.3 ? 1.3 : y < -0.8 ? -0.8 : y; }
       }
+      if (P.cold > 0) { P.cold -= dt; const I = P.ice, m = dt * (P.cold < 4 ? 0.3 : 0.02); let any = 0; for (let c = 0; c < I.length; c++) if (I[c] > 0) { I[c] = Math.max(0, I[c] - m); any = 1; if (I[c] > 0.3) { v[c] *= 0.6; h[c] *= 0.85; f[c] = 0; } } if (any && P.cold <= 0) P.cold = 1; } // ice holds the water still, then melts
       const pos = this.water.geometry.attributes.position, low = FLOOR + 0.02 - P.level, fk = Math.exp(-0.85 * dt);
       for (let c = 0; c < h.length; c++) { pos.setY(c, Math.max(low, h[c])); const w = Math.abs(v[c]); f[c] = Math.min(1.3, f[c] * fk + (w > 0.9 ? (w - 0.9) * dt * 1.6 : 0)); }
-      pos.needsUpdate = true; this.water.position.y = P.level; this.look.upload(h, f, DX);
+      pos.needsUpdate = true; this.water.position.y = P.level; this.look.upload(h, f, DX, P.ice);
     }
     this.look.U.uT.value = this.wt || 0; this.look.U.uLevel.value = this.water.visible ? P.level : -99; this.spray.mat.uniforms.uScale.value = g.renderer.domElement.height * 0.72; this.spray.mat.uniforms.gloom.value = this.look.U.gloom.value;
-    this.spray.update(dt, o => { // drops fall back in the pool (rings) or on the ground
+    this.spray.update(dt, o => { if (o.up) { if (!this.wet) return true; if (o.y < this.waterAt(o.x, o.z) - 0.02) return false; const c = Math.round((o.x - PX0) / DX) + Math.round((o.z - PZ0) / DX) * NW; if (c >= 0 && c < P.v.length) { P.v[c] += 0.25; P.f[c] = Math.min(1, P.f[c] + 0.12); } return true; } // drops fall back in the pool (rings) or on the ground
       if (this.wet && this.inPool(o)) { if (o.y > this.waterAt(o.x, o.z)) return false; if (!o.mist && Math.random() < 0.5) { const c = Math.round((o.x - PX0) / DX) + Math.round((o.z - PZ0) / DX) * NW; P.v[c] -= 0.8 + o.s * 9; P.f[c] = Math.min(1, P.f[c] + 0.25); } return true; }
       return o.y < 0.08;
     });
@@ -288,11 +327,19 @@ export class Sobrado extends Vapor {
       if (b.dead || b.held || !this.inPool(b.pos)) { b._wet = false; return; }
       const r = b.half ? b.half.y : Math.min(0.5, b.radius), y = this.waterAt(b.pos.x, b.pos.z), s = Math.max(0, Math.min(1, (y - b.pos.y + r) / (2 * r)));
       if (s <= 0 || !this.wet) { if (b._wet) b._wet = false; return; }
-      if (!b._wet) { b._wet = true; if (b.vel.y < -2) this.splash(b.pos, Math.min(2, b.half ? 0.5 + b.mass * 1.4 : b.radius * 1.4)); }
-      if (b.float) { b.sleeping = false; b.sleepT = 0; b.vel.y += 13.2 * b.float * s * dt; b.vel.x += Math.sin(this.wt * 0.5 + b.pos.z) * 0.12 * dt; b.vel.z += Math.cos(this.wt * 0.4 + b.pos.x) * 0.12 * dt; const u = V3(0, 1, 0).applyQuaternion(b.quat); b.ang.x += u.z * -4 * dt; b.ang.z += u.x * 4 * dt; const e = 0.25; if (b.pos.x < PX0 + 0.6) b.vel.x += e * dt * 8; if (b.pos.x > PX1 - 0.6) b.vel.x -= e * dt * 8; if (b.pos.z < PZ0 + 0.6) b.vel.z += e * dt * 8; if (b.pos.z > PZ1 - 0.6) b.vel.z -= e * dt * 8; } else if (!b.sleeping) b.vel.y += 8 * s * dt;
+      const wood = !b.half && b.mainMat === MAT.WOOD, size = b.half ? Math.max(b.half.x, b.half.z) : b.radius, hs = Math.hypot(b.vel.x, b.vel.z);
+      if (!b._wet) { b._wet = true; const q = Math.min(3, size * 1.1 * (0.3 + Math.min(1.6, Math.abs(b.vel.y) / 7)) + (b.half ? b.mass * 0.2 : 0)); if (b.vel.y < -0.8) { this.splash(b.pos, Math.max(0.2, q)); if (q > 0.35 && q < 1.5) this.jet(b.pos, q * 0.7); this.bubbles(b.pos, 2 + q * 5); if (!b.half) b.vel.multiplyScalar(0.55); if (this.pool.cold > 0) this.crackIce(b.pos, size + 0.3); } }
+      if (!b.sleeping && s < 0.97 && hs + Math.abs(b.vel.y) > 0.5) { this.press(b.pos.x + b.vel.x * 0.06, b.pos.z + b.vel.z * 0.06, Math.max(0.2, Math.min(1, size * 0.8)), Math.min(6, hs * 1.6 + Math.max(0, -b.vel.y) * 1.2) * dt * 4); if (hs > 1.2) this.foam(b.pos.x, b.pos.z, size * 0.7, dt * hs); } // wake
+      if (s > 0.9 && !b.float && !wood && b.vel.y < -0.2 && Math.random() < dt * 9) this.bubbles(b.pos, 1 + size * 2); // sinking
+      if (wood) { b.sleeping = false; b.sleepT = 0; b.vel.y += 13.2 * 1.7 * s * dt; }
+      if (b.float) { b.sleeping = false; b.sleepT = 0; b.vel.y += 13.2 * b.float * s * dt; b.vel.x += Math.sin(this.wt * 0.5 + b.pos.z) * 0.12 * dt; b.vel.z += Math.cos(this.wt * 0.4 + b.pos.x) * 0.12 * dt; const u = V3(0, 1, 0).applyQuaternion(b.quat); b.ang.x += u.z * -4 * dt; b.ang.z += u.x * 4 * dt; const e = 0.25; if (b.pos.x < PX0 + 0.6) b.vel.x += e * dt * 8; if (b.pos.x > PX1 - 0.6) b.vel.x -= e * dt * 8; if (b.pos.z < PZ0 + 0.6) b.vel.z += e * dt * 8; if (b.pos.z > PZ1 - 0.6) b.vel.z -= e * dt * 8; } else if (!b.sleeping && !wood) b.vel.y += 8 * s * dt;
       if (!b.sleeping) { const k = Math.exp(-(b.float ? 2.4 : 1.8) * s * dt); b.vel.multiplyScalar(k); b.ang.multiplyScalar(k); }
     };
     for (const b of g.physics.props) swim(b); for (const b of g.physics.bodies) swim(b);
+    for (const c of g.fx.chips) if (!c.rest && c.v.y < 0 && this.wet && this.inPool(c.p)) { // small splinters: a little ring each, and they slow down
+      const y = this.waterAt(c.p.x, c.p.z); if (c.p.y > y) continue; const k = Math.round((c.p.x - PX0) / DX) + Math.round((c.p.z - PZ0) / DX) * NW;
+      if (!c.inW) { c.inW = true; P.v[k] -= 2.5; P.f[k] = Math.min(1, P.f[k] + 0.3); c.v.multiplyScalar(0.3); c.life = Math.min(c.life, c.t + 2.2); if (Math.random() < 0.5) for (let i = 0; i < 3; i++) this.spray.add(c.p.x, y + 0.03, c.p.z, R(-0.8, 0.8), R(1, 2.4), R(-0.8, 0.8), R(0.02, 0.05), 0.8); } else c.v.y += 9 * dt;
+    }
     // wading player
     const p = g.labPlayer, y = this.waterAt(p.pos.x, p.pos.z);
     if (this.wet && this.inPool(p.pos) && p.pos.y < y - 0.25) { if (!this.pin) { this.pin = true; this.splash(p.pos, 0.4 + Math.min(1.2, Math.abs(p.vel.y) / 6)); } const k = Math.exp(-5 * dt), hs = Math.hypot(p.vel.x, p.vel.z); p.vel.x *= k; p.vel.z *= k; this.stT = (this.stT || 0) - dt; if (hs > 0.6 && this.stT <= 0) { this.stT = 0.45; this.press(p.pos.x, p.pos.z, 0.35, 0.8); this.foam(p.pos.x, p.pos.z, 0.35, 0.3); this.g.audio.play('splash', { vol: 0.16, idx: 0, rate: R(0.7, 0.9) }); } } else this.pin = false;
@@ -302,10 +349,11 @@ export class Sobrado extends Vapor {
     this.knock(pos, r * 0.7);
     const dx = Math.max(PX0 - pos.x, 0, pos.x - PX1), dz = Math.max(PZ0 - pos.z, 0, pos.z - PZ1), d = Math.hypot(dx, dz);
     if (d < r * 1.5) this.mend = true;
+    if (this.wet && d > r * 0.4 && d < r * 3) { const x = Math.max(PX0, Math.min(PX1, pos.x)), z = Math.max(PZ0, Math.min(PZ1, pos.z)); for (let i = 0; i < 18; i++) this.press(x + R(-1, 1) * r * 0.5, z + R(-1, 1) * r * 0.5, 0.5, 2.2 * (1 - d / (r * 3))); } // the shock wave shakes the water
     if (d > r || pos.y > r * 0.8) return;
-    if (this.wet) { const q = V3(Math.max(PX0 + 0.2, Math.min(PX1 - 0.2, pos.x)), 0, Math.max(PZ0 + 0.2, Math.min(PZ1 - 0.2, pos.z))); this.splash(q, Math.min(3.2, r * 0.75 * (1 - d / r * 0.7))); }
-    this.pool.hp -= r * 22 * (1 - d / r); if (this.pool.hp <= 0) this.drain();
-    if (r > 4.5 && d < r * 0.35 && this.shell.visible) { this.shell.visible = false; this.drain(); this.pool.level = Math.min(this.pool.level, FLOOR + 0.6); this.g.fx.chipsBurst(V3(pos.x, 0.2, pos.z), 30, 0x7cc4d8, 9, 0.16); }
+    if (this.wet) { const q = V3(Math.max(PX0 + 0.2, Math.min(PX1 - 0.2, pos.x)), 0, Math.max(PZ0 + 0.2, Math.min(PZ1 - 0.2, pos.z))); this.splash(q, Math.min(4.6, r * 0.75 * (1 - d / r * 0.7))); }
+    this.pool.hp -= r * (r > 5.5 ? 22 : 11) * (1 - d / r); if (this.pool.hp <= 0) this.drain();
+    if (r > 5.5 && d < r * 0.35 && this.shell.visible) { this.shell.visible = false; this.drain(); this.pool.level = Math.min(this.pool.level, FLOOR + 0.6); this.g.fx.chipsBurst(V3(pos.x, 0.2, pos.z), 30, 0x7cc4d8, 9, 0.16); }
   }
   update(dt) {
     this.updatePool(dt);
