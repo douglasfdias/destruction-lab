@@ -312,9 +312,10 @@ export class Sobrado extends Vapor {
         let mean = 0; for (let c = 0; c < h.length; c++) { h[c] += v[c] * q; mean += h[c]; } mean /= h.length; // the amount of water doesn't change
         for (let c = 0; c < h.length; c++) { const y = h[c] - mean; h[c] = y > 1.3 ? 1.3 : y < -0.8 ? -0.8 : y; }
       }
+      if (P.cold > 7) { const I = P.ice, gr = dt * 5; for (let k = 1; k < ND - 1; k++) for (let i = 1; i < NW - 1; i++) { const c = i + k * NW; if (I[c] < 1) { const m = Math.max(I[c - 1], I[c + 1], I[c - NW], I[c + NW]); if (m > 0.55 && Math.random() < 0.35) I[c] = Math.min(1, I[c] + gr * 3); } } } // it creeps outward for a couple of seconds
       if (P.cold > 0) { P.cold -= dt; const I = P.ice, m = dt * (P.cold < 4 ? 0.3 : 0.02); let any = 0; for (let c = 0; c < I.length; c++) if (I[c] > 0) { I[c] = Math.max(0, I[c] - m); any = 1; if (I[c] > 0.3) { v[c] *= 0.6; h[c] *= 0.85; f[c] = 0; } } if (any && P.cold <= 0) P.cold = 1; } // ice holds the water still, then melts
       const pos = this.water.geometry.attributes.position, low = FLOOR + 0.02 - P.level, fk = Math.exp(-0.85 * dt);
-      for (let c = 0; c < h.length; c++) { pos.setY(c, Math.max(low, h[c])); const w = Math.abs(v[c]); f[c] = Math.min(1.3, f[c] * fk + (w > 0.9 ? (w - 0.9) * dt * 1.6 : 0)); }
+      for (let c = 0; c < h.length; c++) { const ex = Math.min(c % NW, NW - 1 - c % NW), ez = Math.min((c / NW) | 0, ND - 1 - ((c / NW) | 0)); pos.setY(c, Math.max(low, Math.min(h[c], 0.2 + Math.min(ex, ez) * 0.13))); const w = Math.abs(v[c]); f[c] = Math.min(1.3, f[c] * fk + (w > 0.9 ? (w - 0.9) * dt * 1.6 : 0)); }
       pos.needsUpdate = true; this.water.position.y = P.level; this.look.upload(h, f, DX, P.ice);
     }
     this.look.U.uT.value = this.wt || 0; this.look.U.uLevel.value = this.water.visible ? P.level : -99; this.spray.mat.uniforms.uScale.value = g.renderer.domElement.height * 0.72; this.spray.mat.uniforms.gloom.value = this.look.U.gloom.value;
