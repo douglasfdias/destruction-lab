@@ -101,7 +101,7 @@ class Boss {
     this.wi = realtime ? 2 : team === 0 ? 8 : 7;
     this.locked = new Set();
     if (unlock) { for (const k in RULES) if (k !== 'pedra' && k !== 'estilingue') { this.locked.add(k); this.stock[k] = 0; } this.wi = 1; }
-    this.weapons = makeWeapons(game);
+    this.weapons = makeWeapons(game).filter(w => !w.labOnly);
     this.pivot = new THREE.Object3D(); this.pivot.rotation.order = 'YXZ';
     game.scene.add(this.pivot);
     for (const w of this.weapons) { w.model.visible = false; this.pivot.add(w.model); w.model.traverse(o => { if (o.isMesh) o.castShadow = true; }); }

@@ -23,7 +23,9 @@ export class Terrain {
     // outer ground ring (non-deformable) so the world doesn't end abruptly
     const outer = new THREE.Mesh(new THREE.RingGeometry(this.size * 0.7, 400, 48, 1), new THREE.MeshStandardMaterial({ color: 0x6a9a4c, roughness: 1 }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02; outer.receiveShadow = true;
-    scene.add(outer);
+    scene.add(outer); this.outerMat = outer.material;
+    // the gap between the square lot and that ring
+    { const h = this.size / 2, b = h * 1.5, s = new THREE.Shape([[-b, -b], [b, -b], [b, b], [-b, b]].map(p => new THREE.Vector2(...p))); s.holes.push(new THREE.Path([[-h, -h], [-h, h], [h, h], [h, -h]].map(p => new THREE.Vector2(...p)))); const f = new THREE.Mesh(new THREE.ShapeGeometry(s), outer.material); f.rotation.x = -Math.PI / 2; f.position.y = -0.03; f.receiveShadow = true; scene.add(f); }
     // asphalt continues along the street beyond the painted area
     const st = layout.street;
     for (const sx of [-1, 1]) {

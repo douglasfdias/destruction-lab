@@ -12,6 +12,7 @@ import { Sobrado, buildSobrado } from './sobrado.js';
 import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, specialClear } from './arsenal.js';
 import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import './sky.js';
+import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
 import { punchUpdate, punchRender, punchClear, punchWarm } from './punch.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
@@ -153,9 +154,11 @@ class Game {
     // sky dome
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: new THREE.Vector3(-0.5, 0.42, -0.75).normalize() }, gloom: { value: 0 }, ember: { value: 0 }, green: { value: 0 } },
+      uniforms: { sunDir: { value: new THREE.Vector3(-0.5, 0.42, -0.75).normalize() }, gloom: { value: 0 }, ember: { value: 0 }, green: { value: 0 }, split: { value: 0 }, sdir: { value: new THREE.Vector3(0, 0.06, -1) } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 sunDir; uniform float gloom, ember, green; varying vec3 vP;
+      fragmentShader: `uniform vec3 sunDir, sdir; uniform float gloom, ember, green, split; varying vec3 vP;
+        float hh(vec3 p){ p = fract(p * vec3(.1031,.1030,.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+        float nn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z); }
         void main(){
           float h = max(vP.y, 0.0);
           vec3 top = vec3(0.24,0.45,0.82), mid = vec3(0.55,0.72,0.92), hor = vec3(0.92,0.86,0.78);
@@ -167,6 +170,12 @@ class Game {
           vec3 d = mix(vec3(0.34,0.11,0.045) * (1.0 + ember), vec3(0.085,0.05,0.075), smoothstep(0.0, 0.3, h)); d = mix(d, vec3(0.022,0.024,0.05), smoothstep(0.22, 0.8, h));
           d += vec3(1.0,0.3,0.1) * (pow(s, 300.0) * 0.8 + pow(s, 14.0) * 0.14);
           c = mix(c, d, gloom); c *= mix(vec3(1.0), vec3(0.74, 0.99, 0.79), green);
+          if (split > 0.001) { // clouds blown away from where the great punch went, in long streaks
+            vec3 d = normalize(sdir), R = normalize(cross(d, vec3(0.0, 1.0, 0.0))), U = cross(R, d), v = normalize(vP); float a = acos(clamp(dot(v, d), -1.0, 1.0)); vec2 e = vec2(dot(v, R), dot(v, U)); e /= max(length(e), 1e-4);
+            float n = nn(vec3(e * 1.7, a * 3.0)) * 0.6 + nn(vec3(e * 5.0, a * 11.0)) * 0.28 + nn(vec3(e * 12.0, a * 26.0)) * 0.12, ra = a + (n - 0.5) * 0.16; // rings of cloud pushed away from the blow
+            float m = 0.0, gold = 0.0; for (int i = 0; i < 4; i++) { float r0 = split * (0.34 + float(i) * 0.36), w = 0.05 + float(i) * 0.025, x = (ra - r0) / w, gx = (ra - r0) / (w * 0.6) + 0.6; m += smoothstep(-1.0, 0.0, x) * (1.0 - smoothstep(0.0, 2.6, x)) * (1.0 - float(i) * 0.18); gold += exp(-gx * gx) * (1.0 - float(i) * 0.25); }
+            float hz = smoothstep(0.0, 0.1, vP.y) * min(1.0, split * 2.5); c = mix(c, vec3(0.98, 0.97, 0.95) * (0.72 + 0.4 * n), clamp(m, 0.0, 1.0) * 0.85 * hz * smoothstep(0.25, 0.5, n)); c += vec3(1.0, 0.62, 0.16) * gold * 0.38 * hz;
+          }
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -309,7 +318,7 @@ class Game {
     for (const p of this.projectiles) { this.scene.remove(p.mesh); if (p.thrust) p.thrust.stop(); specialClear(this, p); }
     this.projectiles.length = 0;
     if (this.vapor) { this.vapor.dispose(); this.vapor = null; }
-    wildReset(this); punchClear();
+    wildReset(this); punchClear(); supremoClear(this);
     if (this.city) this.city.visible = this.layout !== VAPOR; // the steam museum stands in the woods
     // Laboratório: blocks over a deep hole have nothing under them
     this.world.undermined = this.duel ? null : c => { const p = cellCenter(c, this._um || (this._um = new THREE.Vector3())); return this.terrain.heightAt(p.x, p.z) < -1.15; };
@@ -1675,7 +1684,7 @@ class Game {
     const x = document.createElement('button'); x.className = 'wtab wclose'; x.setAttribute('aria-label', 'Fechar'); x.textContent = '✕'; tap(x, () => this.closeArsenal()); tabs.appendChild(x);
     this.weapons.forEach((w, i) => {
       const c = CATS.find(k => k.ids.includes(w.id)), b = document.createElement('button');
-      b.className = 'wcard'; b.dataset.cat = c.id; b.style.setProperty('--c', c.color); b.setAttribute('aria-label', w.name);
+      b.className = 'wcard'; b.dataset.cat = c.id; if (w.labOnly) b.dataset.lab = 1; b.style.setProperty('--c', c.color); b.setAttribute('aria-label', w.name);
       b.innerHTML = weaponIcon(w.id, 58) + `<span class="nm">${w.name}</span><span class="stock"></span>`;
       tap(b, () => { this.selectWeapon(i); this.closeArsenal(); }); grid.appendChild(b);
     });
@@ -1799,7 +1808,7 @@ class Game {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), 1); im.setColorAt(0, new THREE.Color()); g.add(im);
     g.position.set(0, -900, 0); this.scene.add(g);
     try { this.renderer.compile(this.scene, this.camera); this.renderer.compile(this.vmScene, this.vmCam); } catch (e) { console.warn(e); }
-    this.scene.remove(g); punchWarm(this);
+    this.scene.remove(g); punchWarm(this); supremoWarm(this);
   }
 
   toMenu() {
@@ -1822,7 +1831,7 @@ class Game {
   }
 
   openArsenal() { const g = $('wgrid'); const open = g.style.display !== 'flex'; if (open) this.showCat(CATS.find(c => c.ids.includes(this.weapons[this.wi].id)).id); g.style.display = open ? 'flex' : 'none'; }
-  showCat(id) { document.querySelectorAll('#wgrid .wtab').forEach(t => t.classList.toggle('on', t.dataset.cat === id)); document.querySelectorAll('#wgrid .wcard').forEach(c => { c.style.display = c.dataset.cat === id ? '' : 'none'; }); }
+  showCat(id) { document.querySelectorAll('#wgrid .wtab').forEach(t => t.classList.toggle('on', t.dataset.cat === id)); document.querySelectorAll('#wgrid .wcard').forEach(c => { c.style.display = c.dataset.cat === id && !(this.duel && c.dataset.lab) ? '' : 'none'; }); }
   closeArsenal() { $('wgrid').style.display = 'none'; this.arsenalOpen = false; }
 
   updateWeaponCard() {
@@ -1917,7 +1926,7 @@ class Game {
       this.updateProjectiles(dt);
       for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
       const P0 = performance.now();
-      wildTick(this, dt); punchUpdate(this, dt);
+      wildTick(this, dt); punchUpdate(this, dt); supremoUpdate(this, dt, rdt);
       for (let i = this.waves.length - 1; i >= 0; i--) { const w = this.waves[i], e = Math.min(w.todo.length, w.i + w.size); while (w.i < e) w.fn(w.todo[w.i++]); if (w.i >= w.todo.length) this.waves.splice(i, 1); }
       if (this.vapor) this.vapor.update(dt);
       this.world.updateCrumble(dt);
@@ -1975,6 +1984,7 @@ class Game {
       r.clearDepth();
       r.render(this.vmScene, this.vmCam);
     }
+    supremoRender(this);
   }
 
   // auto quality: measure the first seconds of play and drop to low if the phone struggles
