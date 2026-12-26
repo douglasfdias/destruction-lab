@@ -14,6 +14,7 @@ import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import './sky.js';
 import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
 import './minigun.js';
+import { Menu } from './menu.js';
 import { punchUpdate, punchRender, punchClear, punchWarm } from './punch.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
 
@@ -1715,12 +1716,7 @@ class Game {
     snd.addEventListener('change', () => { this.audio.muted = !snd.checked; this.savePref('snd', snd.checked ? '1' : '0'); });
     const sens = $('sens'); sens.value = this.loadPref('sens', '1');
     sens.addEventListener('input', () => this.savePref('sens', sens.value));
-    $('m-lab').addEventListener('click', () => this.start('lab'));
-    $('m-posto').addEventListener('click', () => this.start('lab', { scene: 'posto' }));
-    $('m-sobrado').addEventListener('click', () => this.start('lab', { scene: 'sobrado' }));
-    $('m-vapor').addEventListener('click', () => this.start('lab', { scene: 'vapor' }));
-    $('m-duel').addEventListener('click', () => { $('modes').style.display = 'none'; $('duelopts').style.display = 'flex'; $('duelopts').parentElement.classList.add('duelmode'); });
-    $('duel-back').addEventListener('click', () => { $('modes').style.display = 'flex'; $('duelopts').style.display = 'none'; $('duelopts').parentElement.classList.remove('duelmode'); });
+    this.menu = new Menu(this);
     const ul = $('opt-unlock'); ul.checked = this.loadPref('unlock', '0') === '1';
     ul.addEventListener('change', () => this.savePref('unlock', ul.checked ? '1' : '0'));
     const U = o => Object.assign(o, { unlock: ul.checked });
@@ -1751,12 +1747,12 @@ class Game {
   }
 
   async start(mode = 'lab', opts = {}) {
-    $('modes').style.display = 'none'; $('duelopts').style.display = 'none'; $('loading').style.display = 'block'; $('duelopts').parentElement.classList.remove('duelmode');
+    this.menu.show('loading');
     this.goFullscreen();
     if (!this.audio.ready) { try { await this.audio.init(); } catch (e) { console.warn(e); } }
     this.audio.resume();
     this.audio.loop('ambience', 0.22);
-    $('start').style.display = 'none'; $('loading').style.display = 'none'; $('modes').style.display = 'flex';
+    $('start').style.display = 'none';
     $('hud').style.visibility = 'visible';
     this.started = true;
     this.setMode(mode, opts);
@@ -1813,13 +1809,14 @@ class Game {
   }
 
   toMenu() {
+    this.menu.show(this.mode === 'duel' ? 'home' : 'scenes');
     if (this.duel) { this.duel.dispose(); this.duel = null; }
     for (const w of this.weapons) w.unequip();
     this.mode = 'lab'; this.layout = LAYOUT;
     this.weapons = this.labWeapons; this.player = this.labPlayer; this.aimFrame = this.camera;
     this.started = false;
     this.resetLevel();
-    $('start').style.display = 'flex';
+    $('start').style.display = 'block';
     $('hud').style.visibility = 'hidden';
   }
 
