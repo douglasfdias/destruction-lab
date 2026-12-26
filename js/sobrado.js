@@ -282,6 +282,21 @@ export class Sobrado extends Vapor {
   }
   drain() { if (this.pool.target < LEVEL) return; this.pool.target = FLOOR - 0.05; this.g.toast('A PISCINA RACHOU!'); this.g.audio.play('drain', { pos: V3((PX0 + PX1) / 2, 0, (PZ0 + PZ1) / 2), vol: 0.8, ref: 14 }); this.g.addMoney(35000, V3((PX0 + PX1) / 2, 0.5, (PZ0 + PZ1) / 2)); }
 
+  // the supreme punch goes by. at(p, margin): has the front passed over this point? The water leaves with the ground around it
+  swept(at, dir) {
+    if (this.blown) return; const g = this.g, P = this.pool, q = V3(0, 0, 0); let hit = 0, near = 0;
+    for (let i = 0; i <= 6; i++) for (let k = 0; k <= 6; k++) { q.set(PX0 + (PX1 - PX0) * i / 6, 0, PZ0 + (PZ1 - PZ0) * k / 6); if (at(q)) hit++; if (at(q, 2.5)) near++; }
+    if (!hit) { if (near && this.wet) this.drain(); return; }
+    this.blown = true; const wet = this.wet;
+    if (wet) {
+      const S = this.spray; for (let i = 0; i < 1100; i++) { const v = R(10, 34); S.add(R(PX0, PX1), R(FLOOR, P.level + 0.3), R(PZ0, PZ1), dir.x * v + R(-5, 5), R(3, 15), dir.z * v + R(-5, 5), 0.03 + 0.1 * Math.random() ** 2, R(1.4, 2.8)); }
+      for (let i = 0; i < 90; i++) { const v = R(8, 26); S.add(R(PX0, PX1), P.level, R(PZ0, PZ1), dir.x * v + R(-3, 3), R(2, 11), dir.z * v + R(-3, 3), R(0.9, 2.2), R(0.8, 1.7), 0.7); }
+      g.audio.play('splash', { pos: V3((PX0 + PX1) / 2, 0, (PZ0 + PZ1) / 2), vol: 1, idx: 2, rate: 0.6, ref: 16 }); if (P.target >= LEVEL) g.addMoney(35000, V3((PX0 + PX1) / 2, 0.5, (PZ0 + PZ1) / 2));
+    }
+    P.level = P.target = FLOOR - 0.05; P.ice.fill(0); this.water.visible = false; this.shell.visible = false; g.fx.chipsBurst(V3((PX0 + PX1) / 2, 0.2, (PZ0 + PZ1) / 2), 40, 0x7cc4d8, 14, 0.18);
+    const T = g.terrain, C = T.geo.attributes.color; for (let k = 0; k < T.n; k++) for (let i = 0; i < T.n; i++) { const x = i * T.res - T.size / 2, z = k * T.res - T.size / 2; if (x >= PX0 - 0.3 && x <= PX1 + 0.3 && z >= PZ0 - 0.3 && z <= PZ1 + 0.3) { const n = R(0.62, 0.76); C.setXYZ(i + k * T.n, n * 0.95, n * 0.6, n * 0.44); } } C.needsUpdate = true; /* bare earth where the tiles were */
+  }
+
   // garden things: floats, loungers, parasols and a small football pitch
   buildToys() {
     const add = (key, make, x, y, z, half, mass, extra, rot = 0) => { const m = this.mesh(geo(key, make), this.matte); m.position.set(x, y, z); m.rotation.y = rot; this.g.scene.add(m); return this.g.physics.addProp(m, half, mass, { hp: 80, restitution: 0.3, friction: 0.6, extra: { prop: 'deco', value: 600, ...extra } }); };
