@@ -14,6 +14,7 @@ import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import './sky.js';
 import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
 import './minigun.js';
+import { Porto, PORTO, quayTexture } from './navio.js';
 import { Menu } from './menu.js';
 import { punchUpdate, punchRender, punchClear, punchWarm } from './punch.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
@@ -61,7 +62,7 @@ const SOBRADO = {
   spawn: new THREE.Vector3(-3.6, 0, 4.2),
   flatText: 'CASARÃO NO CHÃO! Toque em reiniciar',
 };
-const LAB_SCENES = { posto: POSTO, vapor: VAPOR, sobrado: SOBRADO };
+const LAB_SCENES = { posto: POSTO, vapor: VAPOR, sobrado: SOBRADO, porto: PORTO };
 
 const QUALITY = {
   baixa: { name: 'Baixa', pr: 0.85, shadows: false, shadowSize: 1024, maxBodies: 110, maxFrozen: 2500, maxParticles: 700, maxChips: 250, debris: 30, fx: 0.5 },
@@ -129,8 +130,9 @@ class Game {
 
   // k: 0 = day, 1 = the sky gone dark; ember: a red pulse from the last impact. Only light levels change, so nothing recompiles
   setGloom(k, ember = 0) {
+    this._gk = k; this._ge = ember;
     const L = (a, b) => a + (b - a) * k, C = this._gc || (this._gc = { sun: [new THREE.Color(0xfff0dc), new THREE.Color(0xff6a3a)], sky: [new THREE.Color(0xd6e6ff), new THREE.Color(0x8a86b8)], fog: [new THREE.Color(0xcfdcea), new THREE.Color(0x2a1716)] });
-    this.sun.intensity = L(2.6, 0.7); this.sun.color.lerpColors(C.sun[0], C.sun[1], k); this.hemi.intensity = L(0.9, 0.85 + ember * 0.5); this.hemi.color.lerpColors(C.sky[0], C.sky[1], k);
+    this.sun.intensity = L(2.6, 0.7); this.sun.color.lerpColors(C.sun[0], C.sun[1], k); this.hemi.intensity = L(0.9, 0.85 + ember * 0.5) * (this.eye || 1); this.hemi.color.lerpColors(C.sky[0], C.sky[1], k);
     this.scene.environmentIntensity = L(1, 0.32); this.vmScene.environmentIntensity = L(1, 0.35); this.scene.fog.color.lerpColors(C.fog[0], C.fog[1], k);
     for (const [o, i] of this.vmDay) o.intensity = i * L(1, 0.42);
     const u = this.sky.material.uniforms; u.gloom.value = k; u.ember.value = ember;
@@ -320,10 +322,11 @@ class Game {
     for (const p of this.projectiles) { this.scene.remove(p.mesh); if (p.thrust) p.thrust.stop(); specialClear(this, p); }
     this.projectiles.length = 0;
     if (this.vapor) { this.vapor.dispose(); this.vapor = null; }
+    this.world.log = null; this.terrain.fn = null; this.eye = 1; for (const o of this.terrain.around) o.visible = this.layout !== PORTO; this.world.fit(this.layout);
     wildReset(this); punchClear(); supremoClear(this);
-    if (this.city) this.city.visible = this.layout !== VAPOR; // the steam museum stands in the woods
+    if (this.city) this.city.visible = this.layout !== VAPOR && this.layout !== PORTO; // the steam museum stands in the woods
     // Laboratório: blocks over a deep hole have nothing under them
-    this.world.undermined = this.duel ? null : c => { const p = cellCenter(c, this._um || (this._um = new THREE.Vector3())); return this.terrain.heightAt(p.x, p.z) < -1.15; };
+    this.world.undermined = this.duel || this.layout === PORTO ? null : c => { const p = cellCenter(c, this._um || (this._um = new THREE.Vector3())); return this.terrain.heightAt(p.x, p.z) < -1.15; };
     this.physics.clear();
     this.fx.clear();
     this.terrain.reset();
@@ -333,18 +336,20 @@ class Game {
       this.terrain.setTexture(this.duelGround || (this.duelGround = makeDuelGroundTexture(64)));
     } else if (this.layout === POSTO) this.terrain.setTexture(this.postoGround || (this.postoGround = makeGroundTexture(POSTO)));
     else if (this.layout === VAPOR) this.terrain.setTexture(this.vaporGround || (this.vaporGround = makeGroundTexture(VAPOR)));
+    else if (this.layout === PORTO) this.terrain.setTexture(this.quayGround || (this.quayGround = quayTexture()));
     else if (this.layout === SOBRADO) this.terrain.setTexture(this.sobradoGround || (this.sobradoGround = makeGroundTexture(SOBRADO)));
     else this.terrain.setTexture(this.labGround);
     // the station faces the player, so its sun comes from the street side
     this.sun.position.copy(this.layout === VAPOR || this.layout === SOBRADO ? new THREE.Vector3(20, 27, 25) : new THREE.Vector3(-18, 26, -22)).normalize().multiplyScalar(40);
     this.sky.material.uniforms.sunDir.value.copy(this.layout === VAPOR || this.layout === SOBRADO ? new THREE.Vector3(0.6, 0.5, 0.62) : new THREE.Vector3(-0.5, 0.42, -0.75)).normalize();
-    this.labDecor.visible = !duel;
-    this.cones.visible = this.layout !== POSTO && this.layout !== VAPOR && this.layout !== SOBRADO; // the station's entrance stays open
+    if (this.layout === PORTO) { this.sun.position.set(-20, 27, 15).normalize().multiplyScalar(40); this.sky.material.uniforms.sunDir.value.set(-0.6, 0.62, 0.45).normalize(); } this.sun.target.position.set(-2, 0, 0); this.sun.target.updateMatrixWorld();
+    this.labDecor.visible = !duel && this.layout !== PORTO;
+    this.cones.visible = this.layout !== POSTO && this.layout !== VAPOR && this.layout !== SOBRADO && this.layout !== PORTO; // the station's entrance stays open
     // trees standing where a fort goes are hidden for that layout
     { const T = this.trees, zero = new THREE.Matrix4().makeScale(0, 0, 0);
       T.pos.forEach(([x, z], i) => {
         const hide = duel ? this.layout.forts.some(f => x > f.x0 - 2.5 && x < f.x1 + 2.5 && z > f.z0 - 2.5 && z < f.z1 + 2.5)
-          : this.layout === SOBRADO ? x > -23 && x < 23 && z < 5 && z > -19 : this.layout === POSTO ? x > -17 && x < 18 && z > -14 && z < 5 : this.layout === VAPOR && (x > -26 && x < 28 && z > -24 && z < 5 || Math.hypot(x - VAPOR.spawn.x, z - VAPOR.spawn.z) < 7);
+          : this.layout === PORTO ? true : this.layout === SOBRADO ? x > -23 && x < 23 && z < 5 && z > -19 : this.layout === POSTO ? x > -17 && x < 18 && z > -14 && z < 5 : this.layout === VAPOR && (x > -26 && x < 28 && z > -24 && z < 5 || Math.hypot(x - VAPOR.spawn.x, z - VAPOR.spawn.z) < 7);
         T.tI.setMatrixAt(i, hide ? zero : T.mats[i]); T.cI.setMatrixAt(i, hide ? zero : T.mats[i]);
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
@@ -365,6 +370,10 @@ class Game {
       this.addBarrel(8.8, -6.6); this.addBarrel(8.8, -7.5); this.addBarrel(-10.5, -15.5); this.addBarrel(4.5, -15.5);
       const lp = this.labPlayer;
       lp.pos.copy(VAPOR.spawn); lp.yaw = -0.28; lp.pitch = 0.17; lp.vel.set(0, 0, 0);
+    } else if (this.layout === PORTO) {
+      this.vapor = new Porto(this);
+      const lp = this.labPlayer;
+      lp.pos.copy(PORTO.spawn); lp.yaw = -1.12; lp.pitch = 0.13; lp.vel.set(0, 0, 0);
     } else if (this.layout === SOBRADO) {
       this.vapor = new Sobrado(this);
       this.addCar(-4.75, -13.6, Math.PI / 2, 0xd8392b); this.addCar(5, 6.8, 0, 0x2f6fd1); this.addCar(-9, 9.2, Math.PI, 0xf6bd23);
@@ -584,7 +593,7 @@ class Game {
         if (c >= 0 && this.world.mat[c]) return true;
       }
     }
-    return false;
+    return !!(this.vapor && this.vapor.block && this.vapor.block(x, y, z));
   }
   unstick(p) {
     for (let r = 0.1; r <= 1.3; r += 0.1) for (let a = 0; a < 12; a++) {
@@ -601,6 +610,7 @@ class Game {
         if (c >= 0 && this.world.mat[c]) { g = Math.max(g, (j + 1) * VOX); break; }
       }
     }
+    if (this.vapor && this.vapor.top) g = Math.max(g, this.vapor.top(x, y, z));
     return g;
   }
 
@@ -653,7 +663,7 @@ class Game {
     };
     tryAxis(p.vel.x * dt, 0); tryAxis(0, p.vel.z * dt);
     // world bounds
-    p.pos.x = Math.max(-40, Math.min(40, p.pos.x)); p.pos.z = Math.max(-40, Math.min(28, p.pos.z));
+    { const w = this.vapor && this.vapor.bounds; if (w) { p.pos.x = Math.max(w.x0, Math.min(w.x1, p.pos.x)); p.pos.z = Math.max(w.z0, Math.min(w.z1, p.pos.z)); } else { p.pos.x = Math.max(-40, Math.min(40, p.pos.x)); p.pos.z = Math.max(-40, Math.min(28, p.pos.z)); } }
     // vertical
     const y0 = p.pos.y;
     p.pos.y += p.vel.y * dt;
@@ -812,7 +822,7 @@ class Game {
       const vol = Math.min(1, 0.3 + fr.n * 0.06);
       if (m === MAT.GLASS) { this.audio.play(fr.n > 3 ? 'glassbreak' : 'glasshit', { pos: p, vol: Math.min(1, 0.5 + fr.n * 0.08) }); if (fr.n > 4) this.later(R(0.2, 0.4), () => this.audio.play('glassfall', { pos: p, vol: 0.6 })); }
       else if (m === MAT.WOOD || m === MAT.TRIM) this.audio.play('woodbreak', { pos: p, vol });
-      else if (m === MAT.METAL) this.audio.play('metalfall', { pos: p, vol });
+      else if (m === MAT.METAL || m >= MAT.STEEL) this.audio.play('metalfall', { pos: p, vol });
       else this.audio.play(fr.n > 6 ? 'rubble' : 'crumble', { pos: p, vol: fr.n > 6 ? vol * 0.75 : vol, rate: R(0.9, 1.05), lowpass: fr.n > 20 ? 1800 : fr.n > 6 ? 2600 : 4500 });
       played++;
     }
@@ -843,7 +853,8 @@ class Game {
           const dc = MATS[b.mainMat].dust || [0.6, 0.6, 0.6];
           for (let i = 0; i < nd; i++) this.fx.dust(b.pos.clone().add(new THREE.Vector3(R(-1, 1) * b.radius * 0.6, -b.radius * 0.3, R(-1, 1) * b.radius * 0.6)), dc, { a: 0.4, s1: 2.5 + big / 40 });
         } else if (b.kind === 'prop') {
-          if (e.speed > 2.5 && this.sndBudget < 6) { this.sndBudget++; this.audio.play(b.prop === 'car' ? 'metalfall' : 'can', { pos: b.pos, vol: Math.min(1, e.speed / 10) }); }
+          if (e.speed > 2.5 && this.sndBudget < 6) { this.sndBudget++; this.audio.play(b.solid || b.prop === 'car' ? 'metalfall' : 'can', { pos: b.pos, vol: Math.min(1, e.speed / (b.solid ? 6 : 10)), rate: b.solid ? 0.55 : undefined }); }
+          if (b.onHard && e.speed > 3) b.onHard(e);
           if (b.prop && e.speed > 9) this.damageProp(b, e.speed * 3);
         } else if (e.speed > 2.5 && this.sndBudget < 8) {
           this.sndBudget++;
@@ -926,6 +937,7 @@ class Game {
       if (best === 'b') {
         const b = bh.b, p = origin.clone().addScaledVector(dir, bh.t);
         this.physics.applyImpulse(b, dir.clone().multiplyScalar(opts.force * (b.kind === 'prop' ? 0.08 : 0.06)), p);
+        if (b.hitAt) b.hitAt(p, dir, opts.kind || 'tiro', dmg);
         if (b.kind === 'prop') {
           this.impactFX(p, dir.clone().negate(), MAT.METAL, 0.5);
           if ((b.prop === 'car' || b.prop === 'tanker' || b.prop === 'loco' || b.prop === 'leg' || b.prop === 'hub') && this.sndBudget < 7) { this.sndBudget++; this.audio.play('metalhit', { pos: p, vol: 0.6 }); }
@@ -958,7 +970,7 @@ class Game {
     const th = this.terrain.raycast(o, dir, 200);
     let endT = hits.length ? hits[hits.length - 1].t : (th ? th.t : 160);
     if (energy > 0 && th) endT = th.t;
-    if (bh && bh.t < endT) { const b = bh.b; this.physics.applyImpulse(b, dir.clone().multiplyScalar(b.kind === 'prop' ? 2.5 : 1.5), o.clone().addScaledVector(dir, bh.t)); if (b.kind === 'prop') this.damageProp(b, 180); }
+    if (bh && bh.t < endT) { const b = bh.b; this.physics.applyImpulse(b, dir.clone().multiplyScalar(b.kind === 'prop' ? 2.5 : 1.5), o.clone().addScaledVector(dir, bh.t)); if (b.hitAt) b.hitAt(o.clone().addScaledVector(dir, bh.t), dir, 'sniper', 180); if (b.kind === 'prop') this.damageProp(b, 180); }
     if (this.duel) {
       const boh = this.duel.rayBosses(o, dir, Math.min(endT, 160) + 0.5, this.player);
       if (boh) { const p = o.clone().addScaledVector(dir, boh.t); this.duel.damage(boh.b, boh.head ? 45 : 28, '.50', p); boh.b.vel.addScaledVector(dir, 6); boh.b.vel.y += 2; boh.b.knockT = 0.5; boh.b.onGround = false; }
@@ -1117,6 +1129,7 @@ class Game {
     const point = p.pos.clone().addScaledVector(dir, bt);
     const normal = best === 'w' ? wh.normal : best === 't' ? th.normal : dir.clone().negate();
     const speed = p.vel.length();
+    if (best === 'b' && bh.b.hitAt) bh.b.hitAt(point, dir, p.type, speed);
     if (SPECIAL.has(p.type) && specialHit(this, p, best, point, normal, best === 'w' ? wh : bh)) return;
     switch (p.type) {
       case 'nuke':
@@ -1781,7 +1794,7 @@ class Game {
       this.weapons = this.labWeapons; this.player = this.labPlayer; this.aimFrame = this.camera;
       setSleeveColor(0xff8a2a);
       this.resetLevel();
-      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : this.layout === VAPOR ? 'Laboratório · Mundo a Vapor' : this.layout === SOBRADO ? 'Laboratório · Casarão Colonial' : 'Laboratório · Casa de 2 andares';
+      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : this.layout === VAPOR ? 'Laboratório · Mundo a Vapor' : this.layout === PORTO ? 'Laboratório · Porto' : this.layout === SOBRADO ? 'Laboratório · Casarão Colonial' : 'Laboratório · Casa de 2 andares';
       $('logo').style.display = ''; $('score').style.display = '';
       $('slow').style.display = ''; $('reset').style.display = '';
       $('view').style.display = 'none';

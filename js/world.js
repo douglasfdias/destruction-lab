@@ -2,12 +2,13 @@
 import * as THREE from '../lib/three.module.min.js';
 
 export const VOX = 0.5;
-export const NX = 96, NY = 32, NZ = 96;
-export const OX = -24, OZ = -26; // world position of cell (0,0,0) corner
+// cells of the grid and the world position of the corner of cell (0,0,0). One scene (the ship) uses a longer grid, see World.fit
+const GRID = [96, 32, 96, -24, -26];
+export let [NX, NY, NZ, OX, OZ] = GRID;
 
 // material table
 export const MAT = {
-  EMPTY: 0, CONCRETE: 1, BRICK: 2, PLASTER: 3, WOOD: 4, GLASS: 5, TILE: 6, METAL: 7, FOUND: 8, STONE: 9, TRIM: 10, ROCK: 11,
+  EMPTY: 0, CONCRETE: 1, BRICK: 2, PLASTER: 3, WOOD: 4, GLASS: 5, TILE: 6, METAL: 7, FOUND: 8, STONE: 9, TRIM: 10, ROCK: 11, STEEL: 12, HULL: 13, STEEL2: 14, HULL2: 15,
 };
 export const MATS = [
   null,
@@ -22,10 +23,14 @@ export const MATS = [
   { name: 'pedra', hp: 200, color: 0x8b8a86, tex: 'concrete', value: 0, span: 99, brittle: 30, density: 2.6, chip: 0x8b8a86, dust: [0.6, 0.6, 0.6], snd: 'stones', hit: 'stones', block: 0.9 },
   { name: 'acabamento', hp: 22, color: 0xf4f1ea, tex: 'wood', value: 35, span: 3, brittle: 6, density: 0.7, chip: 0xf4f1ea, dust: [0.8, 0.78, 0.74], snd: 'woodbreak', hit: 'woodhit', block: 0.4 },
   { name: 'pedra bruta', hp: 110, color: 0x9b9890, tex: 'rock', value: 110, span: 8, brittle: 7, density: 2.5, chip: 0x8b8a86, dust: [0.66, 0.65, 0.62], snd: 'stones', hit: 'stones', block: 0.85 },
+  { name: 'aço', hp: 95, color: 0xf0eee8, tex: 'plaster', value: 120, span: 16, brittle: 12, density: 2.6, chip: 0x8d959e, dust: null, snd: 'metalfall', hit: 'metalhit', block: 0.8 },
+  { name: 'casco', hp: 95, color: 0xb9c4bd, tex: 'plaster', value: 120, span: 16, brittle: 12, density: 2.6, chip: 0x8d959e, dust: null, snd: 'metalfall', hit: 'metalhit', block: 0.8, inner: true }, // behind a smooth skin that casts the shadow for it
+  null, null, // the same two for the stern half: drawn apart, so that the part out of sight costs nothing
 ];
+MATS[14] = MATS[12]; MATS[15] = MATS[13];
 export const NMAT = MATS.length;
 
-const N = NX * NY * NZ;
+let N = NX * NY * NZ;
 export function idx(i, j, k) { return i + NX * (k + NZ * j); }
 export function inBounds(i, j, k) { return i >= 0 && j >= 0 && k >= 0 && i < NX && j < NY && k < NZ; }
 export function cellCenter(c, out) {
@@ -83,11 +88,8 @@ if (uRipA > 0.001) { vec3 rd = instanceMatrix[3].xyz - uRip.xyz; float rl = max(
 export class World {
   constructor(scene, texs, crackTex) {
     this.scene = scene;
-    this.mat = new Uint8Array(N);
-    this.hp = new Float32Array(N);
-    this.tint = new Uint32Array(N); // packed rgb
-    this.inst = new Int32Array(N).fill(-1);
-    this.flags = new Uint8Array(N); // bit0: part of house (for destruction %), bit1: crumbling
+    this._alloc();
+    this.log = null; // when a scene sets a list here, every cell that goes is noted in it
     this.meshes = [];
     this.instCell = [];
     this.damageAttr = [];
@@ -100,9 +102,22 @@ export class World {
     this._v = new THREE.Vector3();
     this._m = new THREE.Matrix4();
     this._c = new THREE.Color();
+  }
+  _alloc() {
+    this.mat = new Uint8Array(N);
+    this.hp = new Float32Array(N);
+    this.tint = new Uint32Array(N); // packed rgb
+    this.inst = new Int32Array(N).fill(-1);
+    this.flags = new Uint8Array(N); // bit0: part of house (for destruction %), bit1: crumbling
     this.cost = new Int16Array(N);
     this.comp = new Int32Array(N);
     this.queue = new Int32Array(N * 2);
+  }
+  // the size of the grid follows the scene
+  fit(layout) {
+    const g = layout.grid || GRID; if (g[0] === NX && g[1] === NY && g[2] === NZ && g[3] === OX && g[4] === OZ) return;
+    for (const m of this.meshes) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.meshes = [];
+    [NX, NY, NZ, OX, OZ] = g; N = NX * NY * NZ; this._alloc();
   }
 
   set(i, j, k, m, color, house = true) {
@@ -427,7 +442,7 @@ export class World {
       g.setAttribute('aDamage', dmg);
       const mesh = new THREE.InstancedMesh(g, makeVoxelMaterial(m, this.texs, this.crackTex), cap);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = m !== MAT.GLASS && quality.shadows;
+      mesh.castShadow = m !== MAT.GLASS && !MATS[m].inner && quality.shadows;
       mesh.receiveShadow = m !== MAT.GLASS;
       mesh.count = 0;
       mesh.frustumCulled = false;
@@ -452,12 +467,13 @@ export class World {
       this.damageAttr[m].array[n] = 0;
     }
     for (const mesh of this.meshes) if (mesh) {
+      if (this.meshes.indexOf(mesh) >= MAT.STEEL) { mesh.computeBoundingSphere(); mesh.frustumCulled = true; }
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 
-  setShadows(on) { for (let m = 1; m < NMAT; m++) if (this.meshes[m]) this.meshes[m].castShadow = on && m !== MAT.GLASS; }
+  setShadows(on) { for (let m = 1; m < NMAT; m++) if (this.meshes[m]) this.meshes[m].castShadow = on && m !== MAT.GLASS && !MATS[m].inner; }
 
   // ---------- see-through walls: blocks between the camera and the boss are drawn as faint glass ----------
   setGhosts(cells) {
@@ -577,7 +593,7 @@ export class World {
     this._removeInstance(c);
     if (this.flags[c] & 1) this.removedHouse++;
     if (this.flags[c] & 14) this._teamRemove(this.flags[c]);
-    this.mat[c] = 0;
+    this.mat[c] = 0; if (this.log) this.log.push(c);
     this.crumbling.delete(c);
     this.flags[c] = 0;
     this.dirty = true;
@@ -596,7 +612,7 @@ export class World {
       this._removeInstance(c);
       if (this.flags[c] & 1) this.removedHouse++;
       if (this.flags[c] & 14) this._teamRemove(this.flags[c]);
-      this.mat[c] = 0; this.flags[c] = 0; this.crumbling.delete(c);
+      this.mat[c] = 0; this.flags[c] = 0; this.crumbling.delete(c); if (this.log) this.log.push(c);
     }
     this.dirty = true;
     return out;
@@ -658,12 +674,12 @@ export class World {
     let id = 0;
     for (let c = 0; c < layer; c++) {
       if (!mat[c] || comp[c] !== -1) continue;
-      const counts = new Int32Array(NY);
+      const counts = new Int32Array(NY), bears = new Float32Array(NY); // cells of the layer, and what they can carry
       const members = [];
       let qh = 0, qt = 0; q[qt++] = c; comp[c] = id;
       while (qh < qt) {
         const u = q[qh++]; members.push(u);
-        const j = (u / layer) | 0; counts[j]++;
+        const j = (u / layer) | 0; counts[j]++; bears[j] += mat[u] >= MAT.STEEL ? 3 : 1;
         const i = u % NX, k = ((u / NX) | 0) % NZ;
         const nb = [i > 0 ? u - 1 : -1, i + 1 < NX ? u + 1 : -1, k > 0 ? u - NX : -1, k + 1 < NZ ? u + NX : -1, j > 0 ? u - layer : -1, j + 1 < NY ? u + layer : -1];
         for (const v of nb) if (v >= 0 && mat[v] && comp[v] === -1) { comp[v] = id; q[qt++] = v; }
@@ -674,7 +690,7 @@ export class World {
       for (let j = NY - 1; j >= 1; j--) {
         const n = counts[j];
         if (n > 0 && above > 0) {
-          const ratio = above / n;
+          const ratio = above / bears[j];
           if (ratio > 46) {
             let any = false;
             for (const u of members) if (((u / layer) | 0) === j && !this.crumbling.has(u)) { this.crumbling.add(u); any = true; }

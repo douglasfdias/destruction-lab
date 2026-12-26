@@ -49,7 +49,7 @@ class FreezeRay extends Weapon {
     if (this.ready) this.status = on ? 'Congelando…' : this.hint;
   }
 }
-const DIRS6 = [1, -1, NX, -NX, NX * NZ, -NX * NZ];
+const dirs6 = () => [1, -1, NX, -NX, NX * NZ, -NX * NZ];
 function freezeAt(g, w, rad, big) {
   const o = eye(g), dir = w.aimDir(0.004), hit = g.aimRay(o, dir, 34), from = w.muzzleWorld(), end = hit ? hit.point : o.clone().addScaledVector(dir, 34);
   g.fx.tracer(from, end, big ? 0.12 : 0.05, big ? 0.25 : 0.07, 0x9fe8ff); g.fx.tracer(from, end, big ? 0.05 : 0.02, big ? 0.25 : 0.07, 0xffffff);
@@ -86,7 +86,7 @@ function icePerson(g, b, s) {
 export function shatterFrozen(g, c, pos) {
   for (let i = 0; i < 5; i++) g.fx.shard(pos.clone().add(V3(R(-0.25, 0.25), R(-0.25, 0.25), R(-0.25, 0.25))), V3(R(-3, 3), R(0, 4), R(-3, 3)));
   for (let i = 0; i < 3; i++) g.fx.chip(pos, V3(R(-3, 3), R(1, 4), R(-3, 3)), R(0.08, 0.2), ICE);
-  for (const d of DIRS6) { const n = c + d; if (g.frozen.has(n) && Math.random() < 0.85) g.later(R(0.02, 0.09), () => { if (g.frozen.has(n)) g.world.damageCell(n, 1e6, { cause: 'ice', vel: V3(0, 0, 0) }); }); }
+  for (const d of dirs6()) { const n = c + d; if (g.frozen.has(n) && Math.random() < 0.85) g.later(R(0.02, 0.09), () => { if (g.frozen.has(n)) g.world.damageCell(n, 1e6, { cause: 'ice', vel: V3(0, 0, 0) }); }); }
 }
 
 // ---------------- Super ímã ----------------

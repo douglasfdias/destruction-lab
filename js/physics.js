@@ -36,6 +36,7 @@ export class Physics {
   constructor(scene, world, terrain, texs, quality) {
     this.scene = scene; this.world = world; this.terrain = terrain;
     this.bodies = []; this.frozen = []; this.props = [];
+    this.solids = []; // big boxes (containers) that hold up and stop everything else: prop with solid: true
     this.q = quality;
     this.events = [];
     this.timeAcc = 0;
@@ -75,7 +76,7 @@ export class Physics {
   // near or above that top: debris resting on an upper floor must not turn the whole column under it into an
   // invisible platform (pieces used to stop in mid-air there)
   floorAt(x, z, y = Infinity) {
-    const t = this.terrain.heightAt(x, z);
+    const t = this.terrain.heightAt(x, z, y);
     const r = this.rubbleIndex(x, z);
     if (r < 0) return t;
     const top = this.rubble[r];
@@ -147,11 +148,13 @@ export class Physics {
     let i = this.bodies.indexOf(b); if (i >= 0) this.bodies.splice(i, 1);
     i = this.frozen.indexOf(b); if (i >= 0) this.frozen.splice(i, 1);
     if (b.mesh) { this.scene.remove(b.mesh); i = this.props.indexOf(b); if (i >= 0) this.props.splice(i, 1); }
+    if (b.solid) { i = this.solids.indexOf(b); if (i >= 0) this.solids.splice(i, 1); }
   }
 
   clear() {
     for (const b of [...this.bodies, ...this.frozen, ...this.props]) this.removeBody(b);
-    this.bodies.length = 0; this.frozen.length = 0; this.props.length = 0; this.rubble.fill(-1e3);
+    this.bodies.length = 0; this.frozen.length = 0; this.props.length = 0; this.solids.length = 0;
+    if (this.rubble.length !== NX * NZ * 4) this.rubble = new Float32Array(NX * NZ * 4); this.rubble.fill(-1e3);
   }
 
   // ---------- spawning ----------
@@ -259,7 +262,7 @@ export class Physics {
     b.breakable = false;
     Object.assign(b, opts.extra || {});
     b.sleeping = true;
-    this.props.push(b);
+    this.props.push(b); if (b.solid) this.solids.push(b);
     return b;
   }
 
@@ -277,6 +280,7 @@ export class Physics {
       if (y - 0.2 < fl) return true;
       const c = worldToCell(x, y - 0.2, z);
       if (c >= 0 && this.world.mat[c]) return true;
+      for (const o of this.solids) if (o !== b && !o.dead && o._iq) { const l = tmpV3.set(x, y - 0.2, z).sub(o.pos); if (l.lengthSq() < o.radius * o.radius) { l.applyQuaternion(o._iq); if (Math.abs(l.x) < o.half.x && Math.abs(l.y) < o.half.y && Math.abs(l.z) < o.half.z) return true; } }
     }
     return false;
   }
@@ -432,9 +436,11 @@ export class Physics {
     const contacts = [];
     const breaks = [];
     const all = this.bodies.concat(this.props.filter(p => !p.sleeping && !p.dead));
+    for (const o of this.solids) if (!o._iq || !o.sleeping) (o._iq || (o._iq = new THREE.Quaternion())).copy(o.quat).invert();
     for (const b of all) {
       if (b.sleeping) continue;
-      b.age += dt;
+      b.age += dt; let near = null;
+      for (const o of this.solids) { if (o === b || o.dead) continue; const r = o.radius + b.radius, dx = o.pos.x - b.pos.x, dy = o.pos.y - b.pos.y, dz = o.pos.z - b.pos.z; if (dx * dx + dy * dy + dz * dz < r * r) { (near || (near = [])).push(o); if (b.solid && o.sleeping && !o.held && dy > 0.8 && b.vel.lengthSq() > 0.05) { o.sleeping = false; o.sleepT = 0; o.contactT = 0; this._needSupportCheck = true; } } }
       b.vel.y += G * dt;
       b.pos.addScaledVector(b.vel, dt);
       // integrate rotation
@@ -449,7 +455,7 @@ export class Physics {
       let maxImpact = 0, hitCell = -1, hitMat = 0, nContacts = 0;
       for (const s of b.samples) {
         const p = tmpV.copy(s).applyQuaternion(b.quat).add(b.pos);
-        let nx = 0, ny = 0, nz = 0, depth = 0, cell = -1;
+        let nx = 0, ny = 0, nz = 0, depth = 0, cell = -1, other = null;
         const floor = this.floorAt(p.x, p.z, p.y);
         if (p.y < floor) { ny = 1; depth = floor - p.y; }
         else {
@@ -468,14 +474,21 @@ export class Physics {
             if (cell < 0) { ny = 1; depth = Math.min(h - ly, 0.3); cell = c; }
           }
         }
+        if (depth <= 0 && near) for (const o of near) { // against the big boxes
+          const h = o.half, l = tmpV2.copy(p).sub(o.pos).applyQuaternion(o._iq), ax = h.x - Math.abs(l.x), ay = h.y - Math.abs(l.y), az = h.z - Math.abs(l.z);
+          if (ax <= 0 || ay <= 0 || az <= 0) continue;
+          if (ay < 0.5 && l.y > 0 || ay <= ax && ay <= az) { l.set(0, Math.sign(l.y), 0); depth = ay; } else if (ax < az) { l.set(Math.sign(l.x), 0, 0); depth = ax; } else { l.set(0, 0, Math.sign(l.z)); depth = az; }
+          l.applyQuaternion(o.quat); nx = l.x; ny = l.y; nz = l.z; depth = Math.min(depth, 0.5); other = o; break;
+        }
         if (depth <= 0) continue;
-        nContacts++;
+        nContacts++; const at = other ? p.clone() : null;
         // impulse at contact
         const r = tmpV3.copy(p).sub(b.pos);
         const vp = tmpV2.copy(b.ang).cross(r).add(b.vel);
+        if (other && !other.sleeping) vp.sub(other.vel);
         const vn = vp.x * nx + vp.y * ny + vp.z * nz;
         if (vn < 0) {
-          if (-vn > maxImpact) { maxImpact = -vn; hitCell = cell; hitMat = cell >= 0 ? world.mat[cell] : 0; }
+          if (-vn > maxImpact) { maxImpact = -vn; if (b.solid) (b.hitP || (b.hitP = new THREE.Vector3())).copy(p); hitCell = cell; hitMat = cell >= 0 ? world.mat[cell] : 0; }
           const n = new THREE.Vector3(nx, ny, nz);
           const rn = r.clone().cross(n);
           const k = b.invMass + b.invI * rn.lengthSq();
@@ -491,10 +504,11 @@ export class Physics {
           }
           b.vel.addScaledVector(J, b.invMass);
           b.ang.addScaledVector(r.cross(J), b.invI);
+          if (other && !other.held) { if (other.sleeping && jn * other.invMass > 1.4) { other.sleeping = false; other.sleepT = 0; } if (!other.sleeping) { other.vel.addScaledVector(J, -other.invMass); other.ang.addScaledVector(at.sub(other.pos).cross(J), -other.invI); } }
         }
-        if (nx > 0) corrX = Math.max(corrX, depth); else if (nx < 0) corrNX = Math.max(corrNX, depth);
-        if (ny > 0) corrY = Math.max(corrY, depth); else if (ny < 0) corrNY = Math.max(corrNY, depth);
-        if (nz > 0) corrZ = Math.max(corrZ, depth); else if (nz < 0) corrNZ = Math.max(corrNZ, depth);
+        if (nx > 0) corrX = Math.max(corrX, depth * nx); else if (nx < 0) corrNX = Math.max(corrNX, -depth * nx);
+        if (ny > 0) corrY = Math.max(corrY, depth * ny); else if (ny < 0) corrNY = Math.max(corrNY, -depth * ny);
+        if (nz > 0) corrZ = Math.max(corrZ, depth * nz); else if (nz < 0) corrNZ = Math.max(corrNZ, -depth * nz);
       }
       b.pos.x += (corrX - corrNX) * 0.85; b.pos.y += (corrY - corrNY) * 0.85; b.pos.z += (corrZ - corrNZ) * 0.85;
       if (nContacts) {
@@ -712,6 +726,11 @@ export class Physics {
     for (const b of this.frozen) testBody(b);
     for (const b of this.props) {
       if (b.dead) continue;
+      if (b.walls) { // hollow: one can be inside, so each wall is tested on its own
+        const iq = tmpQ.copy(b.quat).invert(), lo = tmpV.copy(o).sub(b.pos).applyQuaternion(iq), ld = tmpV2.copy(d).applyQuaternion(iq);
+        for (const w of b.walls) { let t0 = 0, t1 = bt, ok = true; for (const ax of ['x', 'y', 'z']) { const h = w.h[ax], q = lo[ax] - w.c[ax]; if (Math.abs(ld[ax]) < 1e-8) { if (Math.abs(q) > h) { ok = false; break; } continue; } let ta = (-h - q) / ld[ax], tb = (h - q) / ld[ax]; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) { ok = false; break; } } if (ok && t0 < bt) { bt = t0; best = { b, t: t0 }; } }
+        continue;
+      }
       // OBB slab test
       const inv = tmpQ.copy(b.quat).invert();
       const lo = tmpV.copy(o).sub(b.pos).applyQuaternion(inv);

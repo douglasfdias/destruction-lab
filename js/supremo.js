@@ -74,13 +74,16 @@ function supremeHit(g, o, dir) {
   if (!sky) for (let c = 0; c < W.mat.length; c++) {
     if (!W.mat[c]) continue; cellCenter(c, t).sub(o); const j = 0.88 + 0.22 * Math.abs(Math.sin(c * 12.9898));
     if (duel) { if (W.flags[c] & own) continue; const d = t.dot(dir); if (d < 2 || d > 70) continue; const r = Math.sqrt(Math.max(0, t.lengthSq() - d * d)); if (r < 2.1 * j) L.push([c, d]); }
-    else { const d = t.dot(h); if (d < 0.6) continue; const l = t.dot(s.right) / width(s, d), y = (t.y + o.y) / (4.2 + 0.75 * d); if (l * l + y * y < j * j) L.push([c, d]); }
+    else { const d = t.dot(h); if (d < 0.6 || g._sea && t.y < -1.75 && d < 14) continue; /* the deck one stands on holds */ const l = t.dot(s.right) / width(s, d), y = (t.y + o.y) / (4.2 + 0.75 * d); if (l * l + y * y < j * j) L.push([c, d]); }
   }
   L.sort((p, q) => p[1] - q[1]);
   s.seeds = new Set(); for (let i = 0; i < (duel ? 4 : 22); i++) if (L.length) s.seeds.add(L[(Math.random() * L.length) | 0][0]);
   punchVisual(g, { o: o.clone().addScaledVector(dir, 1.2), dir: dir.clone(), p: 1.25, L: 34, dur: 0.75 });
   g.sky.material.uniforms.sdir.value.copy(dir.y < 0.06 ? V3(h.x, 0.06, h.z).normalize() : dir);
-  if (!sky) { carve(g, s); makeStorm(g, s); }
+  s.sea = !duel && !sky && g._sea; s.dig = s.dig || []; s.di = 0;
+  if (s.sea) { if (gorge) gorge.visible = false; if (storm) storm.visible = false; if (crackLot) crackLot.visible = false; // no earth out here: the water opens and comes back
+    a.play('splash', { vol: 1, idx: 2, rate: 0.3, delay: P + 0.1, keep: true, reverb: 1 }); a.play('splash', { vol: 0.9, idx: 1, rate: 0.28, delay: P + 0.5, keep: true, reverb: 1 }); a.play('drain', { vol: 0.5, rate: 0.45, delay: P + 0.9, keep: true }); for (const [d, r, v] of [[4.5, 0.32, 1], [4.8, 0.42, 1], [5.4, 0.3, 0.9], [6.1, 0.5, 0.7]]) a.play('splash', { vol: v, idx: 2, rate: r, delay: P + d, keep: true, reverb: 1 }); a.play('meteorhit', { vol: 0.9, rate: 0.5, idx: 1, delay: P + 4.75, keep: true, reverb: 1 }); a.thump(1.6, { delay: P + 4.7 }); g.later(P + 4.7, () => { g.shake(0.8); g.haptic(1.5); });
+  } else if (!sky) { carve(g, s); makeStorm(g, s); }
   if (duel) g.later(0.45, () => { const e = s.o.clone().addScaledVector(dir, 24); e.y = Math.max(3, e.y); if (g.duel) g.duel.onImpact(e); });
   if (!g.ctxAI) g.toast('SOCO SUPREMO!');
 }
@@ -141,7 +144,7 @@ function makeStorm(g, s) {
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s4 = V3(0, 0, 0);
 const V0 = g => g.vapor && g.vapor.wheel;
 function fling(g, s, o, parts) {
-  o.visible = false; hidden.push(o); const h = o.geometry && o.geometry.parameters.height || 6;
+  o.visible = false; hidden.push(o); const h = o.geometry && o.geometry.parameters && o.geometry.parameters.height || 6;
   for (let i = 0; i < parts; i++) { const m = o.clone(); m.visible = true; m.scale.y *= 1 / parts; m.position.y += parts > 1 ? ((i + 0.5) / parts - 0.5) * h : 0; m.castShadow = false; g.scene.add(m); flying.push({ m, v: s.h.clone().multiplyScalar(R(26, 60)).addScaledVector(s.right, R(-9, 9)).add(V3(0, R(8, 20) + i * 5, 0)), w: V3(R(-2.5, 2.5), R(-2, 2), R(-2.5, 2.5)), t: 0 }); }
 }
 export function supremoClear(g) {
@@ -154,7 +157,8 @@ export function supremoUpdate(g, dt, rdt) {
     if (f.rest) { f.v.set(0, 0, 0); continue; } if (f.t > 6 || m.position.y < -14) { g.scene.remove(m); flying.splice(i, 1); } }
   const s = S; if (!s) return; s.rt += rdt; if (s.rt >= s.P) s.t += dt; const t = s.t, was = s.front, f = s.front = !s.go ? 0 : 50 * t + 60 * t * t, W = g.world, U = g.sky.material.uniforms, v = V3(0, 0, 0);
   U.split.value = s.rt < s.P ? 0 : Math.max(U.split.value, 1 - Math.exp(-(t) * 1.6));
-  if (!s.go && s.rt >= s.P) { s.go = 1; g.shake(1); g.haptic(2); if (!s.own) g.fovPunch(16); }
+  if (!s.go && s.rt >= s.P) { s.go = 1; g.shake(1); g.haptic(2); if (!s.own) g.fovPunch(s.sea ? 24 : 16); if (s.sea) s.sea.part(s.o.x, s.o.z, s.h.x, s.h.z); }
+  if (s.sea) { if (s.go && t > 1.8 && t < 4) g.shake(rdt * 0.7); for (const m of g._loose || []) if (m.visible && !s.seen.has(m)) { v.copy(m.position).sub(s.o); const d = v.dot(s.h); if (d > 1 && d < f && Math.abs(v.dot(s.right)) < Math.min(9 + 0.5 * d, 52) + (m.userData.r || 2) * 0.6) { s.seen.add(m); blow(g, s, m); } } }
   if (s.go && t < 1.8) g.shake(rdt * 2.6 * (1 - t / 1.8)); if (t < 1.6 && !s.own) g.haptic(0.25);
   if (!s.sky && !s.duel) { crackF.value = f; crackA.value = t < 5 ? 1 : Math.max(0.45, 1 - (t - 5) * 0.15); }
   if (s.sky || t > 9) return;
@@ -187,12 +191,18 @@ export function supremoUpdate(g, dt, rdt) {
     }
     const T = g.trees; T.pos.forEach(([x, z], i) => { if (!s.seen.has(T.pos[i]) && at(V3(x, 1, z), 0.5)) { s.seen.add(T.pos[i]); m4.makeTranslation(0, -500, 0); T.tI.setMatrixAt(i, m4); T.cI.setMatrixAt(i, m4); T.tI.instanceMatrix.needsUpdate = T.cI.instanceMatrix.needsUpdate = true; for (let j = 0; j < 14; j++) g.fx.chip(V3(x, R(1, 5), z), s.h.clone().multiplyScalar(R(15, 40)).add(V3(R(-5, 5), R(2, 12), R(-5, 5))), R(0.2, 0.6), j % 4 ? 0x4f8a3c : 0x6b4a2f); } });
     // walls of dust on both sides
-    if (dt > 0) for (let i = 0; i < 9 * (g.q.fx || 0.75); i++) { const d = R(Math.max(2, was), Math.min(f, 150)), sd = Math.random() < 0.5 ? -1 : 1, w = width(s, d), l = sd * w * R(0.8, 1.15), z = 1 + d * 0.05; if (d > 150) break; g.fx.dust(V3(s.o.x + s.h.x * d + s.right.x * l, R(0.2, 2 + d * 0.04), s.o.z + s.h.z * d + s.right.z * l), [0.7, 0.62, 0.52], { a: 0.42, s0: 0.8 * z, s1: R(2.5, 5) * z, vx: s.h.x * 12 + s.right.x * sd * R(2, 6), vz: s.h.z * 12 + s.right.z * sd * R(2, 6), vy: R(1, 4), life: R(1.6, 3.4), drag: 1.3 }); }
+    if (dt > 0 && !s.sea) for (let i = 0; i < 9 * (g.q.fx || 0.75); i++) { const d = R(Math.max(2, was), Math.min(f, 150)), sd = Math.random() < 0.5 ? -1 : 1, w = width(s, d), l = sd * w * R(0.8, 1.15), z = 1 + d * 0.05; if (d > 150) break; g.fx.dust(V3(s.o.x + s.h.x * d + s.right.x * l, R(0.2, 2 + d * 0.04), s.o.z + s.h.z * d + s.right.z * l), [0.7, 0.62, 0.52], { a: 0.42, s0: 0.8 * z, s1: R(2.5, 5) * z, vx: s.h.x * 12 + s.right.x * sd * R(2, 6), vz: s.h.z * 12 + s.right.z * sd * R(2, 6), vy: R(1, 4), life: R(1.6, 3.4), drag: 1.3 }); }
   }
   if (storm && storm.visible) {
     let live = 0; s.rk.forEach((r, i) => { let k = 0; if (r.d < f) { r.t = (r.t || 0) + dt; r.v.y -= 13 * dt; r.p.addScaledVector(r.v, dt); r.a += r.w * dt; k = r.p.y < -2 ? 0 : 1 - smooth(3.2, 4.6, r.t); } if (k > 0 || r.d >= f) live++; m4.compose(k ? r.p : s4.set(0, -500, 0), q4.setFromAxisAngle(r.ax, r.a), V3(1, 1, 1).multiplyScalar(Math.max(0.01, r.s * k))); storm.setMatrixAt(i, m4); });
     storm.instanceMatrix.needsUpdate = true; if (!live) storm.visible = false;
   }
+}
+// at sea: boats and buoys fly off, hills on the far shore burst
+function blow(g, s, m) {
+  const c = m.position.clone(), r = m.userData.r || 2; if (!m.userData.hill) { fling(g, s, m, 1); return; }
+  m.visible = false; hidden.push(m); const col = m.material.color.clone().multiplyScalar(0.62); for (let i = 0; i < 26; i++) { const o = new THREE.Mesh(new THREE.DodecahedronGeometry(R(0.08, 0.24) * r, 0), new THREE.MeshLambertMaterial({ color: col })); o.position.set(c.x + R(-0.7, 0.7) * r, R(0, 0.5) * r, c.z + R(-8, 8)); g.scene.add(o); flying.push({ m: o, v: s.h.clone().multiplyScalar(R(20, 60)).addScaledVector(s.right, R(-34, 34)).add(V3(0, R(18, 62), 0)), w: V3(R(-2, 2), R(-2, 2), R(-2, 2)), t: 0 }); }
+  for (let i = 0; i < 9; i++) g.fx.dust(V3(c.x + R(-0.7, 0.7) * r, R(2, 0.4 * r), c.z), [0.86, 0.86, 0.84], { a: 0.6, s0: 14, s1: R(34, 60), vy: R(4, 13), vx: R(-10, 10), life: R(3, 5), drag: 0.6 });
 }
 // one loose piece of something bigger
 function piece(g, s, m, at, k = 1) { m.position.copy(at); m.castShadow = false; g.scene.add(m); flying.push({ m, v: s.h.clone().multiplyScalar(R(16, 40) * k).addScaledVector(s.right, R(-11, 11)).add(V3(0, R(9, 24), 0)), w: V3(R(-6, 6), R(-6, 6), R(-6, 6)), t: 0, free: true }); }
@@ -221,14 +231,14 @@ function wreckWheel(g, s) {
 }
 // whatever single models are left on the lot (arches, signs, palms, pool rim): thrown or flattened as the front passes
 function leftovers(g, s, at) {
-  const V = g.vapor; if (!s.lo) { s.lo = []; const own = new Set(g.physics.props.map(b => b.mesh)); V.group.updateMatrixWorld(true); V.group.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible || own.has(o) || o === V.wheel || o === V.water) return; const G = o.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); if (G.boundingSphere.radius < 60) s.lo.push([o, G.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), G.boundingSphere.radius]); }); }
+  const V = g.vapor; if (!s.lo) { s.lo = []; const own = new Set(g.physics.props.map(b => b.mesh)); V.group.updateMatrixWorld(true); V.group.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.visible || o.userData.keep || o.userData.tied || own.has(o) || o === V.wheel || o === V.water) return; const G = o.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); if (G.boundingSphere.radius < 60) s.lo.push([o, G.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), G.boundingSphere.radius]); }); }
   s.lo = s.lo.filter(([o, p, rad]) => { if (!at(p)) return true; o.visible = false; for (let i = 0; i < Math.min(16, 3 + rad * 2); i++) g.fx.chip(p.clone().add(V3(R(-rad, rad) * 0.7, R(0, 2), R(-rad, rad) * 0.7)), s.h.clone().multiplyScalar(R(12, 36)).add(V3(R(-6, 6), R(3, 14), R(-6, 6))), R(0.15, 0.5), [0x6b4a2f, 0x9a958c, 0x4f8a3c][i % 3]); return false; });
 }
 // steam museum: hundreds of instanced trees and the hills behind them
 function woods(g, s, a, b, at) {
   if (s.duel) return; const p = V3(0, 0, 0);
   if (!s.tr) { s.tr = []; const V = g.vapor; const own = new Set((V.skin || []).map(k => k.m)); for (const k of V.soft || []) own.add(k.m); V.group.traverse(o => { if (!o.isInstancedMesh || own.has(o)) return; o.updateMatrixWorld(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); p.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld); if (p.y > -50) s.tr.push([o, i, p.clone()]); } });
-    V.group.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry.boundingSphere && !o.geometry.computeBoundingSphere() && false) return; if (o.geometry.boundingSphere.radius < 90) return; o.geometry = o.geometry.clone(); const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).sub(s.o); const d = p.dot(s.h), l = Math.abs(p.dot(s.right)); if (d > 0 && l < width(s, d) * 1.02) P.setY(i, Math.min(P.getY(i), -8)); } P.needsUpdate = true; o.geometry.computeVertexNormals(); });
+    V.group.traverse(o => { if (s.sea || !o.isMesh || o.isInstancedMesh || !o.geometry.boundingSphere && !o.geometry.computeBoundingSphere() && false) return; if (o.geometry.boundingSphere.radius < 90) return; o.geometry = o.geometry.clone(); const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).sub(s.o); const d = p.dot(s.h), l = Math.abs(p.dot(s.right)); if (d > 0 && l < width(s, d) * 1.02) P.setY(i, Math.min(P.getY(i), -8)); } P.needsUpdate = true; o.geometry.computeVertexNormals(); });
   }
   s.tr = s.tr.filter(([o, i, q]) => { if (!at(q, 0.4) && !(q.y < 4 && at(p.copy(q).setY(1), 0.4))) return true; m4.makeTranslation(0, -500, 0); o.setMatrixAt(i, m4); o.instanceMatrix.needsUpdate = true; if (Math.random() < 0.5) g.fx.chip(q.clone().add(V3(0, 2, 0)), s.h.clone().multiplyScalar(R(15, 40)).add(V3(R(-5, 5), R(3, 14), R(-5, 5))), R(0.3, 0.9), Math.random() < 0.7 ? 0x3f6f42 : 0x6b4a2f); return false; });
 }
