@@ -72,6 +72,7 @@ export class Terrain {
 
   // bowl-shaped crater with a raised rim and scorched colour
   crater(x, z, radius, depth) {
+    if (this.own) return this.own.crater(x, z, radius, depth);
     const n = this.n, res = this.res;
     const ci = Math.round((x + this.size / 2) / res), ck = Math.round((z + this.size / 2) / res);
     const R = Math.ceil(radius * 1.5 / res);
@@ -98,6 +99,7 @@ export class Terrain {
 
   // scorch only (no dent), used for small blasts above ground
   scorch(x, z, radius) {
+    if (this.own) return this.own.scorch(x, z, radius);
     const n = this.n, res = this.res;
     const ci = Math.round((x + this.size / 2) / res), ck = Math.round((z + this.size / 2) / res);
     const R = Math.ceil(radius / res);

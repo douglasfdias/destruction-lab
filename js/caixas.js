@@ -52,7 +52,7 @@ export class Caixas {
   }
   place(b) {
     const M = this._M || (this._M = new THREE.Matrix4()), o = this._o || (this._o = new THREE.Object3D()); M.compose(b.pos, b.quat, V3(1, 1, 1)).multiply(this._d || (this._d = new THREE.Matrix4().makeTranslation(0, -HY, 0)));
-    if (!b.own) { this.inst[b.sort].setMatrixAt(b.n, M); this.inst[b.sort].instanceMatrix.needsUpdate = true; }
+    if (!b.own && !b.dead) { this.inst[b.sort].setMatrixAt(b.n, M); this.inst[b.sort].instanceMatrix.needsUpdate = true; }
     for (let s = 0; s < 2; s++) { const k = b.li * 2 + s; if (b.own || b.id < 0 || b.dead) { this.logos.setMatrixAt(k, AWAY); } else { o.position.set(0, 0.3, (s ? -1 : 1) * (HZ - 0.015)); o.rotation.set(0, s ? Math.PI : 0, 0); o.updateMatrix(); this.logos.setMatrixAt(k, M.compose(b.pos, b.quat, V3(1, 1, 1)).multiply(o.matrix)); this.off.setXY(k, b.id > 5 ? 0.5 : 0, 1 - (b.id % 6 + 1) * 0.125); this.off.needsUpdate = true; } } this.logos.instanceMatrix.needsUpdate = true;
   }
   // ---------- damage ----------
@@ -97,13 +97,20 @@ export class Caixas {
   // a blast at pos: the side that faces it caves in; close by, it is torn open
   blast(pos, r) {
     for (const b of this.all) {
-      if (b.dead) continue; const q = b.quat.clone().invert(), l = pos.clone().sub(b.pos).applyQuaternion(q), near = V3(Math.max(-HX, Math.min(HX, l.x)), Math.max(-HY, Math.min(HY, l.y)), Math.max(-HZ, Math.min(HZ, l.z))), d = near.distanceTo(l); if (d > r * 1.1) continue; const f = 1 - d / (r * 1.1), p = near.applyQuaternion(b.quat).add(b.pos);
+      if (b.dead) continue; const q = b.quat.clone().invert(), l = pos.clone().sub(b.pos).applyQuaternion(q), near = V3(Math.max(-HX, Math.min(HX, l.x)), Math.max(-HY, Math.min(HY, l.y)), Math.max(-HZ, Math.min(HZ, l.z))), d = near.distanceTo(l); if (d > r * 1.1) continue; const f = 1 - d / (r * 1.1), p = near.applyQuaternion(b.quat).add(b.pos); if (r > 6.5 && f > 0.4) { this.shatter(b, b.pos.clone().sub(pos).normalize().multiplyScalar(14 * f).add(V3(0, 6, 0))); continue; }
       this.dent(b, p, 0.9 + 1.5 * f, 0.25 + 0.75 * f); if (f > 0.35) { this.dent(b, p.clone().add(V3(R(-1, 1), R(-0.5, 0.5), R(-1, 1))), 0.8 + f, 0.35 * f); }
       if (f > 0.5) { const n = 1 + Math.round(f * 2); for (let i = 0; i < n; i++) this.hole(b, i ? p.clone().add(V3(R(-0.8, 0.8), R(-0.5, 0.5), R(-0.8, 0.8))) : p, i ? R(0.15, 0.4) : 0.35 + 0.5 * f); b.torn += f; b.holes += 6; this.clang(p); if (b.loot) this.spill(b, pos.clone().sub(b.pos).normalize()); }
       else b.holes += f * 2; if (b.held && !b.car && f > 0.3) this.P.unhook(b); if (b.held && b.car) this.P.letGo(b);
     }
   }
   push(pos, r, vel) { for (const b of this.all) if (!b.dead && b.pos.distanceTo(pos) < r + 2.4) { const p = b.pos.clone().addScaledVector(vel.clone().normalize(), -1.2); this.dent(b, p, 2, 0.7); this.clang(b.pos); if (b.held) { if (b.car) this.P.letGo(b); else this.P.unhook(b); } } }
+  // the box comes apart into its walls
+  shatter(b, v) {
+    if (b.dead) return; const g = this.g; if (b.held) { if (b.car) this.P.letGo(b); else this.P.unhook(b); } if (b.loot && Math.random() < 0.6) this.spill(b, V3(0, 1, 0));
+    if (b.own) { const o = b.own; o.m.removeFromParent(); o.m.geometry.dispose(); o.m.material.dispose(); o.tex.dispose(); if (spare.length < 16) spare.push(o.cv); b.own = null; this.hurt.splice(this.hurt.indexOf(b), 1); } else { this.inst[b.sort].setMatrixAt(b.n, AWAY); this.inst[b.sort].instanceMatrix.needsUpdate = true; } g.physics.removeBody(b); this.place(b); this.clang(b.pos, 1);
+    for (const [x, y, z, a, h, c] of [[-1.5, 0, HZ, 5, 4, 0.2], [1.5, 0, HZ, 5, 4, 0.2], [-1.5, 0, -HZ, 5, 4, 0.2], [1.5, 0, -HZ, 5, 4, 0.2], [-1.5, HY, 0, 5, 0.2, 4], [1.5, HY, 0, 5, 0.2, 4], [HX, 0, 0, 0.2, 4, 4]]) g.physics.spawnDebris(MAT.METAL, V3(x, y, z).applyQuaternion(b.quat).add(b.pos), V3(x, y + 1, z).applyQuaternion(b.quat).multiplyScalar(R(1.5, 3)).add(v || V3(0, 2, 0)), V3(a, h, c), b.col, {});
+    if (!b.paid) { b.paid = true; g.addMoney(15000, b.pos); } this.P.g.physics.wakeNear(b.pos, 5);
+  }
   // what was inside
   spill(b, out) {
     const g = this.g, loot = b.loot; b.loot = null; if (!loot) return; const at = b.pos.clone().addScaledVector(out, 1.6); at.y = Math.max(at.y, b.pos.y);
@@ -114,6 +121,7 @@ export class Caixas {
     if (loot === 'fogos') { g.toast('FOGOS DE ARTIFÍCIO!'); for (let i = 0; i < 12; i++) g.later(0.1 + i * 0.2 + R(0, 0.12), () => { const s = at.clone(), top = s.clone().add(V3(R(-9, 9), R(11, 19), R(-9, 9))), T = 0.55, c = [0xff4a3a, 0xffd23a, 0x5ad1ff, 0x7dff6a, 0xff7ae0][i % 5]; g.audio.play('flyby', { pos: s, vol: 0.12, rate: 3 }); for (let k = 0; k < 9; k++) g.later(k / 9 * T, () => g.fx.spark(s.clone().lerp(top, k / 9), V3(R(-1, 1), R(-2, 1), R(-1, 1)), { size: 0.16, life: 0.5, g: -4 })); g.later(T, () => { const C = new THREE.Color(c); g.fx.flashSprite(top, 9, [C.r, C.g, C.b], 0.16); for (let k = 0; k < 44; k++) g.fx.chip(top, V3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize().multiplyScalar(R(5, 11)), R(0.09, 0.17), c, { life: 1.5 }); g.audio.play('bigimpact', { pos: top, vol: 0.45, rate: R(1.4, 1.8) }); }); }); }
   }
   update(dt) {
+    for (const b of this.all) if (!b.dead && (b.torn > 2.3 || b.shot > 320)) this.shatter(b);
     for (const b of this.all) { if (b.dead) { if (!b.gone) { b.gone = true; if (!b.own) { this.inst[b.sort].setMatrixAt(b.n, AWAY); this.inst[b.sort].instanceMatrix.needsUpdate = true; } this.place(b); } continue; } if (!b.sleeping || b.moved) { b.moved = !b.sleeping; if (!b.own) this.place(b); } }
     this.t -= dt; if (this.t > 0) return; this.t = 0.05; let n = 0; for (const b of this.hurt) { const o = b.own; if (!o || !o.dirty || n > 1) continue; n++; o.dirty = false; o.tex.needsUpdate = true; if (o.bent) { o.bent = false; o.m.geometry.attributes.position.needsUpdate = true; o.m.geometry.computeVertexNormals(); } }
   }
