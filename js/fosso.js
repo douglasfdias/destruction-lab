@@ -5,7 +5,7 @@ import { WaterLook, Spray } from './water.js';
 import { MAT } from './world.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), R = (a, b) => a + Math.random() * (b - a);
 const N = 129, DX = 0.5, FULL = -0.32;
-export const MOAT = (x, z) => { const a = Math.abs(x) - 16, b = Math.abs(z + 12) - 12; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 3; }; // distance to the foot of the walls
+export const MOAT = (x, z) => { const a = Math.abs(x) - 17, b = Math.abs(z + 10) - 14; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 3; }; // distance to the foot of the walls
 // the ditch in the height field of the ground
 function dig(T) { const n = T.n, p = T.geo.attributes.position, col = T.geo.attributes.color; for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) { const x = i * T.res - 32, z = k * T.res - 32, d = MOAT(x, z); if (d < 0.4 || d > 4.9) continue; const e = Math.min(1, (d - 0.4) / 0.9, (4.9 - d) / 1.1), a = i + k * n; T.h[a] = -2.3 * e * e * (3 - 2 * e); p.setY(a, T.h[a]); const q = 1 - 0.45 * e; col.setXYZ(a, q * 1.05, q * 0.95, q * 0.85); } p.needsUpdate = col.needsUpdate = true; T.geo.computeVertexNormals(); }
 

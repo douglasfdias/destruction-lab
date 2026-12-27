@@ -15,7 +15,7 @@ import './sky.js';
 import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
 import './minigun.js';
 import { Porto, PORTO, quayTexture } from './navio.js';
-import { CASTELO, castleGround } from './castelo.js';
+import { CASTELO, castleGround } from './fortaleza.js';
 import { Castelo } from './assedio.js';
 import { Menu } from './menu.js';
 import { punchUpdate, punchRender, punchClear, punchWarm } from './punch.js';

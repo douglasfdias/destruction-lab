@@ -100,6 +100,7 @@ export function plasmaShot(g, o, dir, from) {
     g.physics.applyImpulse(b, dir.clone().multiplyScalar(9 * b.mass).add(V3(0, 4 * b.mass, 0)), b.pos.clone().add(V3(0, -0.2, 0)));
     g.damageProp(b, 600);
   }
+  if (g.vapor && g.vapor.pierce) g.vapor.pierce(o, dir, end, rad);
   for (const b of people(g)) {
     if (b === g.player) continue;
     q.copy(b.chest ? b.chest() : b.pos).sub(o); const t = q.dot(dir); if (t < 0.5 || t > end) continue;

@@ -525,6 +525,12 @@ export class World {
     this.damageAttr[m].needsUpdate = true;
   }
 
+  hideCell(c) { this._removeInstance(c); } // still solid, only not drawn: something covers it
+  showCell(c) {
+    const m = this.mat[c], mesh = this.meshes[m]; if (!m || !mesh || this.inst[c] >= 0) return; const n = mesh.count++; this.inst[c] = n; this.instCell[m][n] = c;
+    cellCenter(c, this._v); mesh.setMatrixAt(n, this._m.makeTranslation(this._v.x, this._v.y, this._v.z)); mesh.setColorAt(n, this._c.setHex(this.tint[c])); mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true; this._updateDamageVisual(c);
+  }
+
   _updateDamageVisual(c) {
     const m = this.mat[c], n = this.inst[c];
     if (n < 0 || !this.damageAttr[m]) return;
