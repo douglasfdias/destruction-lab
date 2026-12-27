@@ -15,6 +15,8 @@ import './sky.js';
 import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
 import './minigun.js';
 import { Porto, PORTO, quayTexture } from './navio.js';
+import { CASTELO, castleGround } from './castelo.js';
+import { Castelo } from './assedio.js';
 import { Menu } from './menu.js';
 import { punchUpdate, punchRender, punchClear, punchWarm } from './punch.js';
 import { Duel, DUEL_LAYOUT, DUEL3_LAYOUT } from './duel.js';
@@ -62,7 +64,7 @@ const SOBRADO = {
   spawn: new THREE.Vector3(-3.6, 0, 4.2),
   flatText: 'CASARÃO NO CHÃO! Toque em reiniciar',
 };
-const LAB_SCENES = { posto: POSTO, vapor: VAPOR, sobrado: SOBRADO, porto: PORTO };
+const LAB_SCENES = { posto: POSTO, vapor: VAPOR, sobrado: SOBRADO, porto: PORTO, castelo: CASTELO };
 
 const QUALITY = {
   baixa: { name: 'Baixa', pr: 0.85, shadows: false, shadowSize: 1024, maxBodies: 110, maxFrozen: 2500, maxParticles: 700, maxChips: 250, debris: 30, fx: 0.5 },
@@ -322,9 +324,9 @@ class Game {
     for (const p of this.projectiles) { this.scene.remove(p.mesh); if (p.thrust) p.thrust.stop(); specialClear(this, p); }
     this.projectiles.length = 0;
     if (this.vapor) { this.vapor.dispose(); this.vapor = null; }
-    this.world.log = null; this.terrain.fn = null; this.eye = 1; for (const o of this.terrain.around) o.visible = this.layout !== PORTO; this.world.fit(this.layout);
+    this.world.log = null; this.terrain.fn = null; this.eye = 1; this.terrain.around.forEach((o, i) => { o.visible = this.layout !== PORTO && !(this.layout === CASTELO && i > 1); }); /* no road by the castle */ this.world.fit(this.layout);
     wildReset(this); punchClear(); supremoClear(this);
-    if (this.city) this.city.visible = this.layout !== VAPOR && this.layout !== PORTO; // the steam museum stands in the woods
+    if (this.city) this.city.visible = this.layout !== VAPOR && this.layout !== PORTO && this.layout !== CASTELO; // the steam museum stands in the woods
     // Laboratório: blocks over a deep hole have nothing under them
     this.world.undermined = this.duel || this.layout === PORTO ? null : c => { const p = cellCenter(c, this._um || (this._um = new THREE.Vector3())); return this.terrain.heightAt(p.x, p.z) < -1.15; };
     this.physics.clear();
@@ -337,19 +339,20 @@ class Game {
     } else if (this.layout === POSTO) this.terrain.setTexture(this.postoGround || (this.postoGround = makeGroundTexture(POSTO)));
     else if (this.layout === VAPOR) this.terrain.setTexture(this.vaporGround || (this.vaporGround = makeGroundTexture(VAPOR)));
     else if (this.layout === PORTO) this.terrain.setTexture(this.quayGround || (this.quayGround = quayTexture()));
+    else if (this.layout === CASTELO) this.terrain.setTexture(this.castleGround || (this.castleGround = castleGround()));
     else if (this.layout === SOBRADO) this.terrain.setTexture(this.sobradoGround || (this.sobradoGround = makeGroundTexture(SOBRADO)));
     else this.terrain.setTexture(this.labGround);
     // the station faces the player, so its sun comes from the street side
-    this.sun.position.copy(this.layout === VAPOR || this.layout === SOBRADO ? new THREE.Vector3(20, 27, 25) : new THREE.Vector3(-18, 26, -22)).normalize().multiplyScalar(40);
-    this.sky.material.uniforms.sunDir.value.copy(this.layout === VAPOR || this.layout === SOBRADO ? new THREE.Vector3(0.6, 0.5, 0.62) : new THREE.Vector3(-0.5, 0.42, -0.75)).normalize();
+    this.sun.position.copy(this.layout === VAPOR || this.layout === SOBRADO || this.layout === CASTELO ? new THREE.Vector3(20, 27, 25) : new THREE.Vector3(-18, 26, -22)).normalize().multiplyScalar(40);
+    this.sky.material.uniforms.sunDir.value.copy(this.layout === VAPOR || this.layout === SOBRADO || this.layout === CASTELO ? new THREE.Vector3(0.6, 0.5, 0.62) : new THREE.Vector3(-0.5, 0.42, -0.75)).normalize();
     if (this.layout === PORTO) { this.sun.position.set(-20, 27, 15).normalize().multiplyScalar(40); this.sky.material.uniforms.sunDir.value.set(-0.6, 0.62, 0.45).normalize(); } this.sun.target.position.set(-2, 0, 0); this.sun.target.updateMatrixWorld();
-    this.labDecor.visible = !duel && this.layout !== PORTO;
-    this.cones.visible = this.layout !== POSTO && this.layout !== VAPOR && this.layout !== SOBRADO && this.layout !== PORTO; // the station's entrance stays open
+    this.labDecor.visible = !duel && this.layout !== PORTO && this.layout !== CASTELO;
+    this.cones.visible = this.layout !== POSTO && this.layout !== VAPOR && this.layout !== SOBRADO && this.layout !== PORTO && this.layout !== CASTELO; // the station's entrance stays open
     // trees standing where a fort goes are hidden for that layout
     { const T = this.trees, zero = new THREE.Matrix4().makeScale(0, 0, 0);
       T.pos.forEach(([x, z], i) => {
         const hide = duel ? this.layout.forts.some(f => x > f.x0 - 2.5 && x < f.x1 + 2.5 && z > f.z0 - 2.5 && z < f.z1 + 2.5)
-          : this.layout === PORTO ? true : this.layout === SOBRADO ? x > -23 && x < 23 && z < 5 && z > -19 : this.layout === POSTO ? x > -17 && x < 18 && z > -14 && z < 5 : this.layout === VAPOR && (x > -26 && x < 28 && z > -24 && z < 5 || Math.hypot(x - VAPOR.spawn.x, z - VAPOR.spawn.z) < 7);
+          : this.layout === PORTO || this.layout === CASTELO ? true : this.layout === SOBRADO ? x > -23 && x < 23 && z < 5 && z > -19 : this.layout === POSTO ? x > -17 && x < 18 && z > -14 && z < 5 : this.layout === VAPOR && (x > -26 && x < 28 && z > -24 && z < 5 || Math.hypot(x - VAPOR.spawn.x, z - VAPOR.spawn.z) < 7);
         T.tI.setMatrixAt(i, hide ? zero : T.mats[i]); T.cI.setMatrixAt(i, hide ? zero : T.mats[i]);
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
@@ -374,6 +377,10 @@ class Game {
       this.vapor = new Porto(this);
       const lp = this.labPlayer;
       lp.pos.copy(PORTO.spawn); lp.yaw = -1.12; lp.pitch = 0.13; lp.vel.set(0, 0, 0);
+    } else if (this.layout === CASTELO) {
+      this.vapor = new Castelo(this);
+      const lp = this.labPlayer;
+      lp.pos.copy(CASTELO.spawn); lp.yaw = 0; lp.pitch = 0.2; lp.vel.set(0, 0, 0);
     } else if (this.layout === SOBRADO) {
       this.vapor = new Sobrado(this);
       this.addCar(-4.75, -13.6, Math.PI / 2, 0xd8392b); this.addCar(5, 6.8, 0, 0x2f6fd1); this.addCar(-9, 9.2, Math.PI, 0xf6bd23);
@@ -1643,11 +1650,11 @@ class Game {
   }
 
   fireDown(fromAI = false) {
-    if (!this.started || this.arsenalOpen) return;
+    if (!this.started || this.arsenalOpen) return; if (this.vapor && this.vapor.fire && this.vapor.fire(true)) return;
     if (this.duel) { if (this.duel.ctrl) return; if (this.duel.isAI() !== fromAI) return; if (!this.duel.canFire()) return; this.duel.onAimStart(); }
     this.audio.resume(); this.weapons[this.wi].down();
   }
-  fireUp(fromAI = false) { if (this.duel && this.duel.isAI() !== fromAI) return; this.weapons[this.wi].up(); }
+  fireUp(fromAI = false) { if (this.vapor && this.vapor.fire && this.vapor.fire(false)) return; if (this.duel && this.duel.isAI() !== fromAI) return; this.weapons[this.wi].up(); }
 
   selectWeapon(i, force = false) {
     if (this.duel && !force) {
@@ -1794,7 +1801,7 @@ class Game {
       this.weapons = this.labWeapons; this.player = this.labPlayer; this.aimFrame = this.camera;
       setSleeveColor(0xff8a2a);
       this.resetLevel();
-      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : this.layout === VAPOR ? 'Laboratório · Mundo a Vapor' : this.layout === PORTO ? 'Laboratório · Porto' : this.layout === SOBRADO ? 'Laboratório · Casarão Colonial' : 'Laboratório · Casa de 2 andares';
+      $('logo-s').textContent = this.layout === POSTO ? 'Laboratório · Posto' : this.layout === VAPOR ? 'Laboratório · Mundo a Vapor' : this.layout === CASTELO ? 'Laboratório · Castelo' : this.layout === PORTO ? 'Laboratório · Porto' : this.layout === SOBRADO ? 'Laboratório · Casarão Colonial' : 'Laboratório · Casa de 2 andares';
       $('logo').style.display = ''; $('score').style.display = '';
       $('slow').style.display = ''; $('reset').style.display = '';
       $('view').style.display = 'none';

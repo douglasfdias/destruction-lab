@@ -114,7 +114,8 @@ export class World {
     this.queue = new Int32Array(N * 2);
   }
   // the size of the grid follows the scene
-  fit(layout) {
+  fit(layout) { this.bear = layout.bear || 46; // storeys of stone a storey can carry
+   
     const g = layout.grid || GRID; if (g[0] === NX && g[1] === NY && g[2] === NZ && g[3] === OX && g[4] === OZ) return;
     for (const m of this.meshes) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.meshes = [];
     [NX, NY, NZ, OX, OZ] = g; N = NX * NY * NZ; this._alloc();
@@ -691,7 +692,7 @@ export class World {
         const n = counts[j];
         if (n > 0 && above > 0) {
           const ratio = above / bears[j];
-          if (ratio > 46) {
+          if (ratio > (this.bear || 46)) {
             let any = false;
             for (const u of members) if (((u / layer) | 0) === j && !this.crumbling.has(u)) { this.crumbling.add(u); any = true; }
             if (any && this.listeners.crumble) this.listeners.crumble(j, ratio);

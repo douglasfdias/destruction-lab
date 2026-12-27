@@ -7,6 +7,7 @@ export const SCENES = [
   { id: 'vapor', scene: 'vapor', name: 'Mundo a Vapor', text: 'A locomotiva na fachada e a roda-gigante' },
   { id: 'sobrado', scene: 'sobrado', name: 'Casarão', text: 'Telhado colonial, quintal e piscina' },
   { id: 'porto', scene: 'porto', name: 'Porto', text: 'Um cargueiro para explorar, contêineres e o mar' },
+  { id: 'castelo', scene: 'castelo', name: 'Castelo', text: 'Torres que tombam, catapulta e um dragão' },
 ];
 export class Menu {
   constructor(game) {

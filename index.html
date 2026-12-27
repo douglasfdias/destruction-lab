@@ -203,6 +203,33 @@
     #zoom { bottom: 148px; right: calc(36px + env(safe-area-inset-right)); } #jump { bottom: 148px; right: calc(104px + env(safe-area-inset-right)); }
     #joy { width: 130px; height: 130px; bottom: 22px; }
   }
+  #rotate { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: #12162b; font-size: 18px; font-weight: 700; text-align: center; padding: 24px; }
+  /* ---- duel ---- */
+  #duelhud { display: none; position: absolute; inset: 0; }
+  #turn { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 14px; background: var(--panel); border-left: 4px solid var(--o); }
+  #turn-timer { width: 44px; height: 44px; border-radius: 22px; border: 3px solid var(--o); display: flex; align-items: center; justify-content: center; font-family: Bungee, sans-serif; font-size: 16px; }
+  #turn-team { font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+  #turn-boss { font-size: 16px; font-weight: 700; }
+  #turn-round { font-size: 11px; font-weight: 600; color: var(--txt2); }
+  #bosses { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: min(400px, 40vw); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--panel); }
+  .bcol { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .bl { font-size: 11px; font-weight: 700; letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hpw { height: 8px; border-radius: 4px; background: #2b3150; overflow: hidden; }
+  .hp { height: 100%; transition: width .3s; }
+  .bn { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; font-weight: 600; color: var(--txt2); white-space: nowrap; }
+  #wind { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: 66px; height: 36px; padding: 0 12px; border-radius: 14px; background: var(--panel); display: flex; align-items: center; gap: 8px; }
+  #duelhud.n3 #bosses { left: auto; right: calc(176px + env(safe-area-inset-right)); transform: none; width: min(420px, calc(100vw - 446px)) !important; }
+  #wind .wl { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--txt2); }
+  #wind-a { font-size: 16px; color: #8fd3ff; letter-spacing: -2px; }
+  #wind-v { font-size: 14px; font-weight: 700; }
+  #turninfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; padding: 4px 12px; border-radius: 10px; background: rgba(10,13,28,.75); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  #pass { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: 112px; height: 38px; padding: 0 14px; font-size: 13px; border: 2px solid rgba(255,255,255,.35); }
+  #banner { position: fixed; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: none; }
+  #banner .bt { font-family: Bungee, sans-serif; font-size: clamp(20px, 3.6vw, 38px); max-width: 90vw; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.45), 0 0 24px rgba(0,0,0,.4); text-align: center; }
+  #banner .bs { font-size: 16px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+  #banner.in .bt { animation: bin .35s ease-out; }
+  #banner.out { opacity: 0; transition: opacity .35s; }
+  @keyframes bin { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 </style>
 </head>
 <body>

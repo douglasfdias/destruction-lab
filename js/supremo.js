@@ -182,7 +182,7 @@ export function supremoUpdate(g, dt, rdt) {
     // the ground opens behind the front
     let dug = false; while (s.di < s.dig.length && s.dig[s.di][2] < f) { const [id, h, , u] = s.dig[s.di++], T = g.terrain; T.h[id] = Math.max(-4.5, T.h[id] + h); s.pos.setY(id, T.h[id]); const k = u < 0.95 ? 0.8 : u < 1.3 ? 0.62 : 0.85; if (u < 1.35) { if (s.duel || u < 0.95) s.col.setXYZ(id, k * 0.86, k * 0.68, k * 0.5); else s.col.setXYZ(id, 0.95, 0.6, 0.44); } /* the red cast turns grass into bare rock */ dug = true; }
     if (dug) { s.pos.needsUpdate = s.col.needsUpdate = true; if (!g.duel) W.dirty = true; if (s.di >= s.dig.length || (s.gn = (s.gn || 0) + 1) % 4 === 0) g.terrain.geo.computeVertexNormals(); if (s.di >= s.dig.length) ph.rebuildRubble(); }
-    if (!s.duel && gorge) { let r = 0; while (r < s.rows.length - 1 && s.rows[r + 1] < f) r++; gorge.visible = true; gorge.geometry.setDrawRange(0, r * s.per); }
+    if (!s.duel && gorge && s.rows) { let r = 0; while (r < s.rows.length - 1 && s.rows[r + 1] < f) r++; gorge.visible = true; gorge.geometry.setDrawRange(0, r * s.per); }
     // the city, the lamps and the trees go too
     for (const G of [g.city, g.labDecor.visible && g.labDecor]) if (G && G.visible) for (const o of G.children) {
       if (!o.visible) continue; if (o.isGroup) { for (const c of o.children) if (c.visible && at(c.position)) fling(g, s, c, 1); continue; }
