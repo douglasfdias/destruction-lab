@@ -1,6 +1,7 @@
 // Laboratorio scene "Porto": a 72 m cargo ship at the quay, all of it to be boarded and broken, with a maze of containers in
 // its holds, a bridge, an engine room, deck cranes, and a real sea round it.
 // The hull and the fittings are smooth models tied to the steel blocks behind them: when a block goes, so does its piece.
+import { Surface } from './tato.js';
 import { Quay, Yard, Rails } from './cais.js';
 import * as THREE from '../lib/three.module.min.js';
 import { VOX, MAT, worldToCell, cellCenter } from './world.js';
@@ -159,7 +160,7 @@ export class Porto extends Vapor {
     this.boxMat = geo('cx-mat', () => worn()); this.paintM = geo('nv-mat', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }));
     // ship: hull, deck edges, fittings. Every piece looks for the block nearest to it
     const ship = geo('nv-ship', shipGeo), hull = geo('nv-hull', hullGeo), deck = geo('nv-deck', deckGeo);
-    this.tie(hull, hullMat(), true); this.tie(deck, geo('nv-deckm', () => new THREE.MeshStandardMaterial({ color: 0x9c4f3a, roughness: 0.85, side: THREE.DoubleSide })), false); this.tie(ship, this.paintM, false);
+    this.tie(hull, hullMat(), true); this.tie(deck, geo('nv-deckm', () => new THREE.MeshStandardMaterial({ color: 0x9c4f3a, roughness: 0.85, side: THREE.DoubleSide })), false); this.tie(ship, this.paintM, false); { const f = new Surface(this.g.world, this.touch3); this.g.world.curve = (o, d, t) => f.ray(o, d, t); }
     const bulb = this.mesh(geo('nv-bulb', () => { const d = new THREE.Group(); put(d, new THREE.SphereGeometry(1, 16, 10), 0xc2402e, -34.2, -3.6, CZ).scale.set(2.8, 1.05, 1.0); return bake(d); }), this.paintM); this.group.add(bulb);
     this.signs = []; const sg = (t, W, H, x, y, z, ry, tilt, cell, bg) => { const m = label(this.group, t, W, H, x, y, z, ry, '#f4f2ea', bg); if (tilt) m.rotation.set(...tilt); const c = worldToCell(...cell); this.signs.push({ m, c }); };
     sg('ESTRELA DO SUL', 9, 1.05, -20.5, 4.2, CZ + 7.62, 0, [-0.12, -0.07, 0], [-20.5, 4.2, CZ + 6.3]); sg('ESTRELA DO SUL', 9, 1.05, -20.5, 4.2, CZ - 7.62, Math.PI, [0.12, Math.PI + 0.07, 0], [-20.5, 4.2, CZ - 6.3]); sg('ESTRELA DO SUL', 8, 1, 36.06, 4.6, CZ, Math.PI / 2, null, [35.3, 4.6, CZ]); sg('PORTO REAL', 4, 0.55, 36.06, 3.6, CZ, Math.PI / 2, null, [35.3, 3.6, CZ]); sg('ARMAZÉM 3', 3.6, 0.75, 32.5, 3.72, 8.94, Math.PI, null, [32.5, 3.7, 9.2], '#22344a');
@@ -215,7 +216,7 @@ export class Porto extends Vapor {
     const q = S.geo.clone(), m = this.mesh(q, mat); m.castShadow = shadow; m.userData.tied = true; this.group.add(m); const pos = q.attributes.position; pos.setUsage(THREE.DynamicDrawUsage);
     if (!S.cells) S.cells = S.parts.map(p => { // nearest block
       const c = V3(0, 0, 0); let best = -1, bd = 1e9; for (let r = 0; r <= 16 && best < 0; r++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j), Math.abs(k)) !== r) continue; const id = worldToCell(p.at.x + i * VOX, p.at.y + j * VOX, p.at.z + k * VOX); if (id < 0 || !this.g.world.mat[id]) continue; const d = cellCenter(id, c).distanceToSquared(p.at); if (d < bd) { bd = d; best = id; } } return best; });
-    S.parts.forEach((p, i) => { const c = S.cells[i], e = { p, m, pos }; if (c < 0) return; const l = this.ofCell.get(c); if (l) l.push(e); else this.ofCell.set(c, [e]); });
+    S.parts.forEach((p, i) => { const c = S.cells[i], e = { p, m, pos }; if (c < 0) return; const l = this.ofCell.get(c); if (l) l.push(e); else this.ofCell.set(c, [e]); (this.touch3 || (this.touch3 = [])).push({ parts: [[pos, p.a, p.n]], off: () => e.gone, cells: [c], mat: MAT.STEEL, both: true }); });
   }
   drop(e) { // the piece vanishes in a few splinters
     const { p, pos } = e; if (e.gone) return; e.gone = true; const A = pos.array, x = A[p.a * 3], y = A[p.a * 3 + 1], z = A[p.a * 3 + 2]; for (let i = p.a; i < p.a + p.n; i++) { A[i * 3] = x; A[i * 3 + 1] = y; A[i * 3 + 2] = z; } pos.addUpdateRange(p.a * 3, p.n * 3); pos.needsUpdate = true;
@@ -346,5 +347,5 @@ export class Porto extends Vapor {
     // the shadow map covers 48 m: keep it round the player, moving by whole steps so that edges don't crawl
     const cam = g.camera, fx = -Math.sin(g.labPlayer.yaw), fz = -Math.cos(g.labPlayer.yaw), sx = Math.round((p.x + fx * 11) / 4) * 4, sz = Math.round((p.z + fz * 11) / 4) * 4; if (sx !== this.shx || sz !== this.shz) { this.shx = sx; this.shz = sz; g.sun.target.position.set(sx, 0, sz); g.sun.position.set(sx, 0, sz).add(this.sunD); g.sun.target.updateMatrixWorld(); g.sun.updateMatrixWorld(); }
   }
-  dispose() { this.g.renderer.shadowMap.autoUpdate = true; this.g.terrain.own = null; this.g.terrain.mesh.visible = true; this.quay.dispose(); this.box.dispose(); this.sea.dispose(); this.spray.dispose(); this.ringG.dispose(); this.g._sea = null; this.g._loose = null; this.g.eye = 1; this.g.setGloom(0); this.group.traverse(o => { if (o.userData.tied) o.geometry.dispose(); }); super.dispose(); }
+  dispose() { this.g.world.curve = null; this.g.renderer.shadowMap.autoUpdate = true; this.g.terrain.own = null; this.g.terrain.mesh.visible = true; this.quay.dispose(); this.box.dispose(); this.sea.dispose(); this.spray.dispose(); this.ringG.dispose(); this.g._sea = null; this.g._loose = null; this.g.eye = 1; this.g.setGloom(0); this.group.traverse(o => { if (o.userData.tied) o.geometry.dispose(); }); super.dispose(); }
 }

@@ -928,7 +928,7 @@ class Game {
         return { point: p };
       }
       if (best === 'w') {
-        const m = wh.mat;
+        const m = wh.mat; if (wh.piece) this.vapor.nick(wh.piece, dmg);
         const destroyed = this.world.damageCell(wh.cell, dmg * (0.85 + Math.random() * 0.3), { cause: 'bullet', vel: dir.clone().multiplyScalar(opts.force * 1.5) });
         this.impactFX(wh.point, wh.normal, m, opts.kind === 'pellet' ? 0.3 : 0.6, wh.cell);
         if (!destroyed && m !== MAT.GLASS) this.fx.decal('hole', wh.point, wh.normal, opts.kind === 'pellet' ? 0.08 : 0.12, wh.cell);
@@ -974,6 +974,7 @@ class Game {
       energy -= MATS[m].hp * 1.5;
       return false;
     });
+    const sk = this.world.curve && this.world.curve(o, dir, first ? first.t + 0.8 : 200); if (sk) { if (sk.piece) this.vapor.nick(sk.piece, 200); if (first) { first.p.copy(sk.point); first.n.copy(sk.normal); } }
     const th = this.terrain.raycast(o, dir, 200);
     let endT = hits.length ? hits[hits.length - 1].t : (th ? th.t : 160);
     if (energy > 0 && th) endT = th.t;
@@ -1010,6 +1011,9 @@ class Game {
   }
 
   spawnProjectile(type, pos, vel, opts = {}) {
+    // thrown from an arm's length ahead: with a wall closer than that, it starts on this side of it
+    const eye = this.aimFrame.getWorldPosition(new THREE.Vector3()), arm = pos.clone().sub(eye), L = arm.length();
+    if (L > 0.05 && L < 1.8) { arm.divideScalar(L); const w = this.world.raycast(eye, arm, L + 0.12), b = this.physics.raycastBodies(eye, arm, L + 0.12), t = Math.min(w ? w.t : 9, b && b.b !== this.vapor?.cat?.b ? b.t : 9); if (t < 9) pos = eye.addScaledVector(arm, Math.max(0, t - 0.12)); }
     const mesh = this.projMeshes[type]();
     mesh.position.copy(pos);
     this.scene.add(mesh);
@@ -1103,7 +1107,7 @@ class Game {
     let best = null, bt = 1e9;
     if (wh && wh.t < bt) { best = 'w'; bt = wh.t; }
     if (th && th.t < bt) { best = 't'; bt = th.t; }
-    if (bh && bh.t < bt && (bh.b.kind === 'prop' || p.type === 'rocket' || p.type === 'cannonball' || p.type === 'wreck' || p.type === 'nuke' || p.type === 'anvil')) { best = 'b'; bt = bh.t; }
+    if (bh && bh.t < bt && (bh.b.kind === 'prop' || p.type === 'rocket' || p.type === 'cannonball' || p.type === 'wreck' || p.type === 'nuke' || p.type === 'anvil' || p.type === 'c4' || p.type === 'hole' || p.type === 'grav')) { best = 'b'; bt = bh.t; }
     const boh = this.duel ? this.duel.rayBosses(p.pos, dir, len, p.age < 0.4 ? p.owner : null) : null;
     if (boh && boh.t < bt) {
       const point = p.pos.clone().addScaledVector(dir, boh.t), sp = p.vel.length();
@@ -1136,6 +1140,7 @@ class Game {
     const point = p.pos.clone().addScaledVector(dir, bt);
     const normal = best === 'w' ? wh.normal : best === 't' ? th.normal : dir.clone().negate();
     const speed = p.vel.length();
+    if (best === 'w' && wh.piece) this.vapor.nick(wh.piece, { cannonball: 260, wreck: 600, anvil: 600, rock: 8, ball: 14 }[p.type] || 0);
     if (best === 'b' && bh.b.hitAt) bh.b.hitAt(point, dir, p.type, speed);
     if (SPECIAL.has(p.type) && specialHit(this, p, best, point, normal, best === 'w' ? wh : bh)) return;
     switch (p.type) {
@@ -1145,7 +1150,7 @@ class Game {
         // crushes straight down through floors while its energy lasts, then lands with a clang and a dust ring
         if (best === 'b') { this.physics.applyImpulse(bh.b, new THREE.Vector3(0, -speed * 0.15, 0), point); if (bh.b.kind === 'prop') this.damageProp(bh.b, 220); }
         let cost = 0;
-        if (best === 'w') cost = this.carve(point, dir, 0.6, p);
+        if (best === 'w') cost = this.carve(wh.smooth && wh.cell >= 0 ? cellCenter(wh.cell, new THREE.Vector3()) : point, dir, 0.6, p);
         p.energy -= best === 'w' ? cost : 99999;
         if (!p.clanged) { p.clanged = true; this.audio.play('metalhit', { pos: point, vol: 1, rate: 0.55, reverb: 0.5 }); this.audio.thump(0.8, { pos: point }); this.shake(0.35); this.haptic(0.6); if (this.duel) this.duel.onImpact(point); }
         if (p.energy > 0 && best === 'w') { p.vel.multiplyScalar(0.75); p.pos.copy(point).addScaledVector(dir, 0.1); return; }
@@ -1227,7 +1232,7 @@ class Game {
           return;
         }
         // plough through voxels: destroy a ~1m wide hole while kinetic energy lasts
-        const cost = this.carve(point, dir, wreck ? 0.85 : 0.62, p);
+        const cost = this.carve(best === 'w' && wh.smooth && wh.cell >= 0 ? cellCenter(wh.cell, new THREE.Vector3()) : point, dir, wreck ? 0.85 : 0.62, p);
         p.energy -= cost;
         p.vel.multiplyScalar(Math.max(0, Math.sqrt(Math.max(0, p.energy) / (wreck ? 7000 : 2600))));
         if (p.energy <= 0 || p.vel.length() < (wreck ? 5 : 8)) {

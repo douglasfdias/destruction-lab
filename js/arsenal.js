@@ -303,10 +303,10 @@ export const specialGravity = { hole: -3, grav: -6 };
 // a special projectile touched something. Returns true when handled.
 export function specialHit(g, p, what, point, normal, hit) {
   if (EXT[p.type]) return EXT[p.type].hit(g, p, what, point, normal, hit);
-  if (p.type === 'hole' || p.type === 'grav') { openZone(g, p, point.addScaledVector(normal, p.type === 'hole' ? 1.6 : 0.8)); return true; }
+  if (p.type === 'hole' || p.type === 'grav') { const q = p.type === 'hole' ? 1.6 : 0.8, w = g.world.raycast(point.clone().addScaledVector(normal, 0.05), normal, q + 0.4); openZone(g, p, point.addScaledVector(normal, w ? Math.max(0.1, w.t - 0.4) : q)); return true; }
   if (p.type === 'c4') {
     p.stuck = true; p.n = normal.clone(); p.vel.set(0, 0, 0); p.pos.copy(point).addScaledVector(normal, 0.05);
-    p.cell = what === 'w' ? hit.cell : -1; p.body = null;
+    p.cell = what === 'w' ? hit.cell : -1; p.piece = what === 'w' && hit.piece || null; p.body = null;
     p.mesh.quaternion.setFromUnitVectors(V3(0, 0, 1), normal); p.mesh.position.copy(p.pos);
     if (what === 'b') { p.body = hit.b; const iq = hit.b.quat.clone().invert(); p.lp = p.pos.clone().sub(hit.b.pos).applyQuaternion(iq); p.lq = iq.multiply(p.mesh.quaternion.clone()); }
     g.audio.play('click', { pos: p.pos, vol: 0.7, rate: 0.6 }); g.audio.beep(1500, 0.05, 0.1);
@@ -381,9 +381,10 @@ function holeUpdate(g, p, dt) {
     while (p.tick > 1 / 30) {
       p.tick -= 1 / 30;
       const goal = (duel ? 2 : 4) + p.rad * (duel ? 1.5 : 4.5);
-      for (let n = 0, got = 0; n < 130 && got < goal; n++) {
+      // it peels what faces it, layer by layer: nothing is taken from behind a wall that still stands
+      for (let n = 0, got = 0; n < 60 && got < goal; n++) {
         d.set(R(-1, 1), R(-1, 1), R(-1, 1)); const l = d.length(); if (l > 1 || l < 0.01) continue;
-        d.multiplyScalar(reach * Math.pow(Math.random(), 0.35)).add(p.pos); const c = worldToCell(d.x, d.y, d.z);
+        const h = g.world.raycast(p.pos, d.divideScalar(l), reach), c = h ? h.cell : -1;
         if (c < 0 || !g.world.mat[c]) continue;
         cellCenter(c, d); addMatter(g, d, g.world.tint[c], VOX * R(0.75, 1)); g.world.removeCell(c, { cause: 'suck' }); got++; p.ate++;
       }
@@ -481,6 +482,8 @@ export function specialUpdate(g, p, dt) {
     if (p.fuse <= 0) { blowC4(g, p); return true; }
     if (p.stuck) {
       if (p.body) { if (p.body.dead) { p.stuck = false; p.body = null; } else { p.pos.copy(p.lp).applyQuaternion(p.body.quat).add(p.body.pos); p.mesh.position.copy(p.pos); p.mesh.quaternion.copy(p.body.quat).multiply(p.lq); } }
+      else if (p.piece && (p.piece.gone || p.piece.loose || p.piece.riding)) { p.stuck = false; p.piece = null; p.cell = -1; }
+      else if (p.piece) return true;
       else if (p.cell >= 0 && !g.world.mat[p.cell]) { p.stuck = false; p.cell = -1; }
       else if (p.cell < 0) p.pos.y = p.mesh.position.y = g.terrain.heightAt(p.pos.x, p.pos.z) + 0.05;
       return p.stuck;

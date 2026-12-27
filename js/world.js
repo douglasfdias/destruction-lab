@@ -572,14 +572,17 @@ export class World {
     }
   }
 
+  // round: blocks that only count, drawn as something else; curve: what is drawn there (Castelo)
   raycast(o, d, maxT) {
-    let hit = null;
+    let hit = null; const R = this.round;
     this.traverse(o, d, maxT, (c, t, axis, sign) => {
+      if (R && R.has(c)) return false;
       const n = new THREE.Vector3();
       if (axis === 0) n.x = sign; else if (axis === 1) n.y = sign; else if (axis === 2) n.z = sign; else n.copy(d).negate();
       hit = { cell: c, t, normal: n, point: new THREE.Vector3().copy(d).multiplyScalar(t).add(o), mat: this.mat[c] };
       return true;
     });
+    if (this.curve) { const h = this.curve(o, d, hit ? hit.t : maxT); if (h) return h; }
     return hit;
   }
 
@@ -630,7 +633,8 @@ export class World {
   // Unreached cells fall as chunks. Then per-component load check marks overloaded layers to crumble.
   integrity() {
     if (!this.dirty) return;
-    this.dirty = false;
+    if (N > 300000 && (this.lean = (this.lean ?? 99) + 1) < 8) return; // the big scenes look for loose blocks every fourth frame
+    this.lean = 0; this.dirty = false;
     const mat = this.mat, cost = this.cost, q = this.queue;
     cost.fill(32767);
     const HALF = N; let head = HALF, tail = HALF; // deque in [head, tail)
