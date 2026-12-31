@@ -442,6 +442,7 @@ export class World {
       dmg.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aDamage', dmg);
       const mesh = new THREE.InstancedMesh(g, makeVoxelMaterial(m, this.texs, this.crackTex), cap);
+      if (this.paint && this.plain) this.paint(mesh.material, m, false);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.castShadow = m !== MAT.GLASS && !MATS[m].inner && quality.shadows;
       mesh.receiveShadow = m !== MAT.GLASS;
@@ -603,7 +604,7 @@ export class World {
     this._removeInstance(c);
     if (this.flags[c] & 1) this.removedHouse++;
     if (this.flags[c] & 14) this._teamRemove(this.flags[c]);
-    this.mat[c] = 0; if (this.log) this.log.push(c);
+    this.mat[c] = 0; if (this.gone) this.gone(c); if (this.log) this.log.push(c);
     this.crumbling.delete(c);
     this.flags[c] = 0;
     this.dirty = true;
@@ -622,7 +623,7 @@ export class World {
       this._removeInstance(c);
       if (this.flags[c] & 1) this.removedHouse++;
       if (this.flags[c] & 14) this._teamRemove(this.flags[c]);
-      this.mat[c] = 0; this.flags[c] = 0; this.crumbling.delete(c); if (this.log) this.log.push(c);
+      this.mat[c] = 0; if (this.gone) this.gone(c); this.flags[c] = 0; this.crumbling.delete(c); if (this.log) this.log.push(c);
     }
     this.dirty = true;
     return out;

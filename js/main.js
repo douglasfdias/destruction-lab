@@ -12,6 +12,7 @@ import { Sobrado, buildSobrado } from './sobrado.js';
 import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, specialClear } from './arsenal.js';
 import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import './sky.js';
+import { lookScene, lookBlocks, lookGround, lookGone, lookTick } from './look.js';
 import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
 import './minigun.js';
 import { Porto, PORTO, quayTexture } from './navio.js';
@@ -121,7 +122,7 @@ class Game {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.pr));
     r.setSize(window.innerWidth, window.innerHeight);
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMapping = THREE.CustomToneMapping; // ACES plus the scene's colour grade, see look.js
     r.toneMappingExposure = 1.05;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -212,6 +213,8 @@ class Game {
     this.terrain = new Terrain(scene, this.labGround, LAYOUT);
     this.world = new World(scene, this.texs, this.crackTex);
     this.physics = new Physics(scene, this.world, this.terrain, this.texs, this.q);
+    this.physics.meshes.forEach((m, i) => { if (m) lookBlocks(m.material, i, true); }); lookGround(this.terrain.mesh.material);
+    this.world.paint = lookBlocks; this.world.gone = lookGone;
     this.fx = new FX(scene, this.atlas, this.decals, this.q, this.physics);
     this.fx.setScale(window.innerHeight * this.renderer.getPixelRatio() * 0.9);
     this.buildBackground();
@@ -357,7 +360,9 @@ class Game {
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
     this.world.buildLevel(this.layout);
+    this.world.plain = this.layout === LAYOUT; // only the house has the new look so far
     this.world.buildMeshes(this.q);
+    lookScene(this, this.layout === LAYOUT ? 'casa' : '');
     this.world.dirty = false;
     this.waves = [];
     this.money = 0; this.combo = 0; this.collapsedToast = false; this.flatToast = false;
@@ -1767,6 +1772,7 @@ class Game {
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     }
     this.world.setShadows(this.q.shadows); this.physics.setShadows(this.q.shadows);
+    lookScene(this);
     this.onResize();
     document.querySelectorAll('.qbtn').forEach(b => b.classList.toggle('on', b.dataset.q === k));
   }
@@ -1999,7 +2005,7 @@ class Game {
   }
 
   render() {
-    const r = this.renderer;
+    const r = this.renderer; lookTick(1 / 60);
     r.clear();
     r.render(this.scene, this.camera);
     punchRender(this);
