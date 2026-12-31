@@ -473,6 +473,7 @@ export class World {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    if (this.built) this.built();
   }
 
   setShadows(on) { for (let m = 1; m < NMAT; m++) if (this.meshes[m]) this.meshes[m].castShadow = on && m !== MAT.GLASS && !MATS[m].inner; }

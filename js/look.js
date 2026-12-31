@@ -9,7 +9,7 @@ try { const q = new URLSearchParams(location.search).get('look'); if (q === '0')
 // ---------------- colour grade: runs inside the tone mapping, so there is no extra full-screen pass ----------------
 // (saturation, contrast, exposure), shadow tint, highlight tint; all zeros = untouched
 export const GRADE = new Float32Array(9);
-const GRADES = { casa: [0.06, 0.10, 0.12, 0.0, 0.0, 0.05, 0.05, 0.015, -0.07] };
+const GRADES = { casa: [0.06, 0.10, 0.12, 0.0, 0.0, 0.05, 0.05, 0.015, -0.07], posto: [0.10, 0.12, 0.10, 0.0, 0.01, 0.05, 0.03, 0.012, -0.04], duelo: [0.08, 0.12, 0.12, 0.01, 0.0, 0.04, 0.06, 0.02, -0.08] };
 for (const k of ['standard', 'physical', 'lambert', 'basic', 'phong', 'points', 'sprite']) THREE.ShaderLib[k].uniforms.uGrade = { value: GRADE };
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `uniform vec3 uGrade[3];
 vec3 CustomToneMapping( vec3 color ) {
@@ -45,7 +45,7 @@ function vn(x, y, p, q = p, s = 0) { // smooth noise that repeats every p x q
   const a = h(X, Y), b = h(X + 1, Y), c = h(X, Y + 1), d = h(X + 1, Y + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 const fb = (u, v, f, s = 0) => vn(u * f, v * f, f, f, s) * 0.53 + vn(u * f * 2, v * f * 2, f * 2, f * 2, s + 1) * 0.27 + vn(u * f * 4, v * f * 4, f * 4, f * 4, s + 2) * 0.2;
-// each returns [height (cm), light 0..1.1, roughness, how much of the block's own colour it takes]
+// each returns [height (cm), light 0..1.1, roughness, how much of the block's own colour it takes, rust]
 const PAINT = {
   brick(u, v) { // courses of 12.5 cm, bricks of 25 cm
     const y = v * 16, r = Math.floor(y), x = u * 8 + (r & 1) * 0.5, b = Math.floor(x), n = fb(u, v, 24, 3), id = lattice[((b & 7) * 131 + r * 517 + 91) & 65535], id2 = lattice[((b & 7) * 71 + r * 1013 + 7) & 65535];
@@ -71,16 +71,17 @@ const PAINT = {
     return [c * 2.0 + (1 - fy) * 0.9 * lip + a * 0.2, (0.62 + id * 0.24 + (a - 0.5) * 0.34) * (0.55 + 0.45 * ss(0.05, 0.6, c)) * (0.55 + 0.45 * lip), 0.62 + a * 0.3, 1];
   },
   metal(u, v) { // corrugated sheet with rust blooming in the valleys
-    const w = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 24), a = fb(u, v, 7, 71), b = fb(u, v, 40, 77), r = ss(0.6, 0.74, a * 0.8 + b * 0.2 + (1 - w) * 0.06);
-    return [w * 1.5 + r * b * 0.25, 0.86 + (b - 0.5) * 0.12 - r * 0.34, 0.34 + b * 0.14 + r * 0.45, 1];
+    const w = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 24), a = fb(u, v, 7, 71), b = fb(u, v, 40, 77), r = ss(0.64, 0.84, a * 0.8 + b * 0.2 + (1 - w) * 0.05) * 0.75;
+    return [w * 1.5 + r * b * 0.25, 0.86 + (b - 0.5) * 0.12 - r * 0.1, 0.34 + b * 0.14 + r * 0.45, 1 - r * 0.6, r];
   },
 };
 const TINT = { wood: [0.86, 0.70, 0.52], brick: [0.95, 0.92, 0.89] }; // the paint's own colour, as in the old textures
+const RUST = [0.12, 0.42, 0.66];
 const sets = {};
 function paint(name) {
   if (sets[name]) return sets[name];
   const f = PAINT[name], C = TINT[name] || [1, 1, 1], H = new Float32Array(S * S), A = new Uint8Array(S * S * 4), B = new Uint8Array(S * S * 4);
-  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { const [h, l, r, m] = f((x + 0.5) / S, (y + 0.5) / S), q = i * 4, L = cl(l, 0.05, 1.05) * 242; H[i] = h; for (let n = 0; n < 3; n++) A[q + n] = Math.min(255, L * C[n]); A[q + 3] = m * 255; B[q + 2] = cl(r) * 255; }
+  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { const [h, l, r, m, o = 0] = f((x + 0.5) / S, (y + 0.5) / S), q = i * 4, L = cl(l, 0.05, 1.05) * 242; H[i] = h; for (let n = 0; n < 3; n++) A[q + n] = Math.min(255, L * C[n] * (1 - o * RUST[n])); A[q + 3] = m * 255; B[q + 2] = cl(r) * 255; }
   const px = 200 / S * 2; // cm between the two neighbours read
   for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
     const dx = (H[y * S + (x + 1) % S] - H[y * S + (x + S - 1) % S]) / px, dy = (H[((y + 1) % S) * S + x] - H[((y + S - 1) % S) * S + x]) / px, q = i * 4;
@@ -134,7 +135,7 @@ export function lookBlocks(m, mat, loose) {
 export function lookScene(g, name) {
   if (name === undefined) name = LOOK.name; LOOK.name = name;
   const has = LOOK.wants && !!GRADES[name], on = has && g.started && g.qKey !== 'baixa'; LOOK.on.value = on ? 1 : 0; GRADE.set(on ? GRADES[name] : new Array(9).fill(0)); stale = false;
-  if (has) { const d = new THREE.Vector3(20, 17, 14).normalize(); g.sun.position.copy(d).multiplyScalar(40); g.sky.material.uniforms.sunDir.value.copy(d); } // the sun on the street side: facade in the light
+  if (has && name !== 'duelo') { const d = new THREE.Vector3(20, 17, 14).normalize(); g.sun.position.copy(d).multiplyScalar(40); g.sky.material.uniforms.sunDir.value.copy(d); } // the sun on the street side: facade in the light (the Duel keeps its own, fair to every side)
   if (on) { survey(g.world); for (const m of [...g.world.meshes, ...g.physics.meshes]) if (m && m.material.userData.look) m.material.userData.look(); }
 }
 export function lookGone(c) { if (LOOK.on.value && occ.value.image.data.length > 1) { occ.value.image.data[c] = 0; stale = true; } }

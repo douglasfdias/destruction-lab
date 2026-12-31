@@ -360,9 +360,9 @@ class Game {
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
     this.world.buildLevel(this.layout);
-    this.world.plain = this.layout === LAYOUT; // only the house has the new look so far
+    const look = duel ? 'duelo' : this.layout === LAYOUT ? 'casa' : this.layout === POSTO ? 'posto' : ''; this.world.plain = !!look; this.world.built = null;
     this.world.buildMeshes(this.q);
-    lookScene(this, this.layout === LAYOUT ? 'casa' : '');
+    lookScene(this, look); this.world.built = () => lookScene(this); // repairs and barricades build the blocks again
     this.world.dirty = false;
     this.waves = [];
     this.money = 0; this.combo = 0; this.collapsedToast = false; this.flatToast = false;
