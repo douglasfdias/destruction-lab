@@ -9,7 +9,7 @@ try { const q = new URLSearchParams(location.search).get('look'); if (q === '0')
 // ---------------- colour grade: runs inside the tone mapping, so there is no extra full-screen pass ----------------
 // (saturation, contrast, exposure), shadow tint, highlight tint; all zeros = untouched
 export const GRADE = new Float32Array(9);
-const GRADES = { casa: [0.06, 0.10, 0.12, 0.0, 0.0, 0.05, 0.05, 0.015, -0.07], posto: [0.10, 0.12, 0.10, 0.0, 0.01, 0.05, 0.03, 0.012, -0.04], sobrado: [0.08, 0.12, 0.10, 0.0, 0.01, 0.04, 0.05, 0.016, -0.06], duelo: [0.08, 0.12, 0.12, 0.01, 0.0, 0.04, 0.06, 0.02, -0.08] };
+const GRADES = { casa: [0.06, 0.10, 0.12, 0.0, 0.0, 0.05, 0.05, 0.015, -0.07], posto: [0.10, 0.12, 0.10, 0.0, 0.01, 0.05, 0.03, 0.012, -0.04], vapor: [0.04, 0.13, 0.08, 0.0, 0.015, 0.05, 0.03, 0.014, -0.035], sobrado: [0.08, 0.12, 0.10, 0.0, 0.01, 0.04, 0.05, 0.016, -0.06], duelo: [0.08, 0.12, 0.12, 0.01, 0.0, 0.04, 0.06, 0.02, -0.08] };
 for (const k of ['standard', 'physical', 'lambert', 'basic', 'phong', 'points', 'sprite']) THREE.ShaderLib[k].uniforms.uGrade = { value: GRADE };
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `uniform vec3 uGrade[3];
 vec3 CustomToneMapping( vec3 color ) {

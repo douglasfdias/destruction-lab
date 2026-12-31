@@ -360,7 +360,7 @@ class Game {
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
     this.world.buildLevel(this.layout);
-    const look = duel ? 'duelo' : this.layout === LAYOUT ? 'casa' : this.layout === POSTO ? 'posto' : this.layout === SOBRADO ? 'sobrado' : ''; this.world.plain = !!look; this.world.built = null;
+    const look = duel ? 'duelo' : this.layout === LAYOUT ? 'casa' : this.layout === POSTO ? 'posto' : this.layout === SOBRADO ? 'sobrado' : this.layout === VAPOR ? 'vapor' : ''; this.world.plain = !!look; this.world.built = null;
     this.world.buildMeshes(this.q);
     lookScene(this, look); this.world.built = () => lookScene(this); // repairs and barricades build the blocks again
     this.world.dirty = false;
@@ -372,7 +372,7 @@ class Game {
       for (const c of this.layout.cars) this.addCar(...c);
       for (const b of this.layout.barrels) this.addBarrel(...b);
     } else if (this.layout === VAPOR) {
-      this.vapor = new Vapor(this);
+      this.vapor = new Vapor(this); lookThings(this.vapor.group);
       this.addCar(1, 6.8, 0, 0xd8392b); this.addCar(9, 9.2, Math.PI, 0x2f6fd1); this.addCar(-20, 6.8, 0, 0xf1ede4);
       this.addCar(11.5, -2, Math.PI / 2, 0xf6bd23);
       this.addBarrel(8.8, -6.6); this.addBarrel(8.8, -7.5); this.addBarrel(-10.5, -15.5); this.addBarrel(4.5, -15.5);
