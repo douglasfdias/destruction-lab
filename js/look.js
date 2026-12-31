@@ -9,7 +9,7 @@ try { const q = new URLSearchParams(location.search).get('look'); if (q === '0')
 // ---------------- colour grade: runs inside the tone mapping, so there is no extra full-screen pass ----------------
 // (saturation, contrast, exposure), shadow tint, highlight tint; all zeros = untouched
 export const GRADE = new Float32Array(9);
-const GRADES = { casa: [0.06, 0.10, 0.12, 0.0, 0.0, 0.05, 0.05, 0.015, -0.07], posto: [0.10, 0.12, 0.10, 0.0, 0.01, 0.05, 0.03, 0.012, -0.04], duelo: [0.08, 0.12, 0.12, 0.01, 0.0, 0.04, 0.06, 0.02, -0.08] };
+const GRADES = { casa: [0.06, 0.10, 0.12, 0.0, 0.0, 0.05, 0.05, 0.015, -0.07], posto: [0.10, 0.12, 0.10, 0.0, 0.01, 0.05, 0.03, 0.012, -0.04], sobrado: [0.08, 0.12, 0.10, 0.0, 0.01, 0.04, 0.05, 0.016, -0.06], duelo: [0.08, 0.12, 0.12, 0.01, 0.0, 0.04, 0.06, 0.02, -0.08] };
 for (const k of ['standard', 'physical', 'lambert', 'basic', 'phong', 'points', 'sprite']) THREE.ShaderLib[k].uniforms.uGrade = { value: GRADE };
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `uniform vec3 uGrade[3];
 vec3 CustomToneMapping( vec3 color ) {
@@ -55,6 +55,12 @@ const PAINT = {
   plaster(u, v) { // painted render: orange peel, trowel waves, faint stains
     const a = fb(u, v, 40, 5), b = fb(u, v, 5, 9), g = vn(u * 170, v * 170, 170, 170, 4);
     return [a * 0.22 + b * 0.5 + g * 0.09, 0.9 + (b - 0.5) * 0.16 + (a - 0.5) * 0.06 + (g - 0.5) * 0.03, 0.8 + b * 0.18, 1];
+  },
+  rock(u, v) { // rough stones, some 30 cm each, with earth between them
+    const N = 7, x = u * N + (fb(u, v, 12, 81) - 0.5) * 0.35, y = v * N * 1.0 + (fb(u, v, 12, 87) - 0.5) * 0.35, X = Math.floor(x), Y = Math.floor(y); let a = 9, b = 9, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = (((X + i) % N + N) % N) * 97 + (((Y + j) % N + N) % N) * 1009 + 311, d = Math.hypot(X + i + 0.2 + lattice[q & 65535] * 0.6 - x, Y + j + 0.2 + lattice[(q + 5003) & 65535] * 0.6 - y); if (d < a) { b = a; a = d; id = lattice[(q + 211) & 65535]; } else if (d < b) b = d; }
+    const e = b - a, k = ss(0.04, 0.16, e), n = fb(u, v, 28, 91), g = vn(u * 200, v * 200, 200, 200, 95);
+    return [k * (1.0 + id * 0.5) + ss(0.1, 0.5, e) * 0.9 + n * 0.8 * k + g * 0.1, k * (0.72 + id * 0.24 + (n - 0.5) * 0.4) + (1 - k) * 0.5 + (g - 0.5) * 0.08, 0.95 - k * 0.1, 0.35 + 0.65 * k];
   },
   concrete(u, v) { // cast in panels, pin holes, damp marks
     const a = fb(u, v, 6, 13), b = fb(u, v, 48, 17), g = vn(u * 220, v * 220, 220, 220, 2), p = ss(0.9, 0.97, vn(u * 60, v * 60, 60, 60, 21)) * 0.6, s = Math.min(v % 0.5, 0.5 - v % 0.5) * 200, j = 1 - ss(0.4, 1.1, s);
@@ -110,6 +116,13 @@ export function lookGround(m) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP, vLN;').replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT(false));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SHADE); });
 }
+// smooth models hung on a building (tiles, arches, windows): only the soft darkness
+export function lookThings(group) {
+  group.traverse(o => { for (const m of o.isMesh ? [].concat(o.material) : []) { if (!m.isMeshStandardMaterial || m.transparent || m.userData.look || Object.hasOwn(m, 'onBeforeCompile')) continue; m.userData.look = () => {};
+    chain(m, 'look-thing', sh => { uniforms(sh);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP, vLN;').replace('#include <project_vertex>', `#include <project_vertex>\n#ifdef USE_INSTANCING\n${VERT(true)}\n#else\n${VERT(false)}\n#endif`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SHADE); }); } });
+}
 // blocks: standing ones are painted across the wall (nothing repeats on every block), loose ones carry a piece of the same paint
 export function lookBlocks(m, mat, loose) {
   if (mat === MAT.GLASS || !PAINT[MATS[mat].tex]) return;
@@ -135,7 +148,7 @@ export function lookBlocks(m, mat, loose) {
 export function lookScene(g, name) {
   if (name === undefined) name = LOOK.name; LOOK.name = name;
   const has = LOOK.wants && !!GRADES[name], on = has && g.started && g.qKey !== 'baixa'; LOOK.on.value = on ? 1 : 0; GRADE.set(on ? GRADES[name] : new Array(9).fill(0)); stale = false;
-  if (has && name !== 'duelo') { const d = new THREE.Vector3(20, 17, 14).normalize(); g.sun.position.copy(d).multiplyScalar(40); g.sky.material.uniforms.sunDir.value.copy(d); } // the sun on the street side: facade in the light (the Duel keeps its own, fair to every side)
+  if (has && (name === 'casa' || name === 'posto')) { const d = new THREE.Vector3(20, 17, 14).normalize(); g.sun.position.copy(d).multiplyScalar(40); g.sky.material.uniforms.sunDir.value.copy(d); } // the sun on the street side: facade in the light (the others keep their own sun)
   if (on) { survey(g.world); for (const m of [...g.world.meshes, ...g.physics.meshes]) if (m && m.material.userData.look) m.material.userData.look(); }
 }
 export function lookGone(c) { if (LOOK.on.value && occ.value.image.data.length > 1) { occ.value.image.data[c] = 0; stale = true; } }

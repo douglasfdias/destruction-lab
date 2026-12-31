@@ -12,7 +12,7 @@ import { Sobrado, buildSobrado } from './sobrado.js';
 import { SPECIAL, specialMeshes, specialGravity, specialHit, specialUpdate, specialClear } from './arsenal.js';
 import { CATS, WORDER_UI, wildReset, wildTick, shatterFrozen } from './wild.js';
 import './sky.js';
-import { lookScene, lookBlocks, lookGround, lookGone, lookTick } from './look.js';
+import { lookScene, lookThings, lookBlocks, lookGround, lookGone, lookTick } from './look.js';
 import { supremoUpdate, supremoRender, supremoClear, supremoWarm } from './supremo.js';
 import './minigun.js';
 import { Porto, PORTO, quayTexture } from './navio.js';
@@ -360,7 +360,7 @@ class Game {
       });
       T.tI.instanceMatrix.needsUpdate = true; T.cI.instanceMatrix.needsUpdate = true; }
     this.world.buildLevel(this.layout);
-    const look = duel ? 'duelo' : this.layout === LAYOUT ? 'casa' : this.layout === POSTO ? 'posto' : ''; this.world.plain = !!look; this.world.built = null;
+    const look = duel ? 'duelo' : this.layout === LAYOUT ? 'casa' : this.layout === POSTO ? 'posto' : this.layout === SOBRADO ? 'sobrado' : ''; this.world.plain = !!look; this.world.built = null;
     this.world.buildMeshes(this.q);
     lookScene(this, look); this.world.built = () => lookScene(this); // repairs and barricades build the blocks again
     this.world.dirty = false;
@@ -387,7 +387,7 @@ class Game {
       const lp = this.labPlayer;
       lp.pos.copy(CASTELO.spawn); lp.yaw = 0; lp.pitch = 0.2; lp.vel.set(0, 0, 0);
     } else if (this.layout === SOBRADO) {
-      this.vapor = new Sobrado(this);
+      this.vapor = new Sobrado(this); lookThings(this.vapor.group);
       this.addCar(-4.75, -13.6, Math.PI / 2, 0xd8392b); this.addCar(5, 6.8, 0, 0x2f6fd1); this.addCar(-9, 9.2, Math.PI, 0xf6bd23);
       this.addBarrel(-16.9, -20.6); this.addBarrel(-16.9, -19.8); this.addBarrel(-1.6, -24.3);
       const lp = this.labPlayer;
